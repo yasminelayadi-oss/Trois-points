@@ -1,537 +1,521 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html>
+<!doctype html>
+<html lang="fr">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <meta http-equiv="Content-Style-Type" content="text/css">
-  <title></title>
-  <meta name="Generator" content="Cocoa HTML Writer">
-  <meta name="CocoaVersion" content="2487.2">
-  <style type="text/css">
-    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
-    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le jeu des autels</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: une colonne centrée ; écran de jeu = vue 3D subjective dans une arène, bandeau d'état au-dessus, panneau expérimentateur repliable en dessous */
+:root{
+  --bg:#efede8; --surface:#ffffff; --fg:#22201c; --muted:#66615a; --line:#d9d4cb;
+  --accent:#8a3b22; --accent-fg:#ffffff; --reward:#b8741a;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#171513; --surface:#211e1b; --fg:#ebe6df; --muted:#a39c92; --line:#36312c;
+  --accent:#e08a66; --accent-fg:#1a1411; --reward:#e7a54a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171513; --surface:#211e1b; --fg:#ebe6df; --muted:#a39c92; --line:#36312c;
+  --accent:#e08a66; --accent-fg:#1a1411; --reward:#e7a54a; color-scheme:dark}
+html,body{background:var(--bg);color:var(--fg);margin:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.field{display:flex;flex-direction:column;gap:6px;max-width:340px}
+.field input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.field small{color:var(--muted)}
+.status{font-family:var(--f-mono);font-size:.9rem;color:var(--muted)}
+body{font-family:var(--f-body);font-size:16px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800}
+h2{font-size:1.25rem;font-weight:600}
+p{margin:0;max-width:65ch}
+.eyebrow{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:16px}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:12px 22px;font-weight:700;align-self:flex-start}
+.btn:focus-visible,.item:focus-visible,#view:focus-visible{outline:3px solid var(--reward);outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.item{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:18px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--fg)}
+.item .ic{font-size:2.6rem;line-height:1}
+.item[aria-pressed="true"]{border-color:var(--accent)}
+.instr{font-size:1.05rem;display:flex;flex-direction:column;gap:12px}
+.instr strong{color:var(--accent)}
+.game{display:flex;flex-direction:column;gap:12px}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.hud .big{font-size:1.5rem;font-weight:500}
+#view{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;max-width:100%;background:#cfdbe4;cursor:pointer}
+#view canvas{display:block;width:100%;height:100%}
+#view.busy{cursor:default}
+.outcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;flex-direction:column;gap:6px}
+.outcome .ic{font-size:clamp(3rem,12vw,6rem);line-height:1;animation:pop .45s ease-out;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.outcome .plus{font-family:var(--f-mono);color:#7a4a0c;font-size:1.3rem;font-weight:500;background:#fff7ea;padding:2px 10px;border-radius:6px}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.keys{font-size:.9rem;color:var(--muted)}
+kbd{font-family:var(--f-mono);border:1px solid var(--line);border-radius:4px;padding:0 6px;background:var(--surface)}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+summary{cursor:pointer;font-weight:700}
+.exp{display:flex;flex-direction:column;gap:12px;margin-top:12px;font-size:.92rem}
+.exp label{display:flex;gap:8px;align-items:center}
+.exp input[type=number]{width:80px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+.mono{font-family:var(--f-mono);font-size:.85rem;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border-top:2px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.stat .v{font-family:var(--f-mono);font-size:1.3rem;font-variant-numeric:tabular-nums}
+.stat .k{font-size:.82rem;color:var(--muted)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left}
+textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion: reduce){.outcome .ic{animation:none}}
+</style>
 </head>
 <body>
-<p class="p1">&lt;!doctype html&gt;</p>
-<p class="p1">&lt;html lang="fr"&gt;</p>
-<p class="p1">&lt;head&gt;</p>
-<p class="p1">&lt;meta charset="utf-8"&gt;</p>
-<p class="p1">&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;</p>
-<p class="p1">&lt;title&gt;Le jeu des autels&lt;/title&gt;</p>
-<p class="p1">&lt;link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap"&gt;</p>
-<p class="p1">&lt;style&gt;</p>
-<p class="p1">/* Layout: une colonne centrée ; écran de jeu = vue 3D subjective dans une arène, bandeau d'état au-dessus, panneau expérimentateur repliable en dessous */</p>
-<p class="p1">:root{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--bg:#efede8; --surface:#ffffff; --fg:#22201c; --muted:#66615a; --line:#d9d4cb;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--accent:#8a3b22; --accent-fg:#ffffff; --reward:#b8741a;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--f-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--f-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;</p>
-<p class="p1">}</p>
-<p class="p1">@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--bg:#171513; --surface:#211e1b; --fg:#ebe6df; --muted:#a39c92; --line:#36312c;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--accent:#e08a66; --accent-fg:#1a1411; --reward:#e7a54a; color-scheme:dark}}</p>
-<p class="p1">:root[data-theme="dark"]{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--bg:#171513; --surface:#211e1b; --fg:#ebe6df; --muted:#a39c92; --line:#36312c;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>--accent:#e08a66; --accent-fg:#1a1411; --reward:#e7a54a; color-scheme:dark}</p>
-<p class="p1">html,body{background:var(--bg);color:var(--fg);margin:0}</p>
-<p class="p1">*{box-sizing:border-box}</p>
-<p class="p1">[hidden]{display:none!important}</p>
-<p class="p1">.field{display:flex;flex-direction:column;gap:6px;max-width:340px}</p>
-<p class="p1">.field input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}</p>
-<p class="p1">.field small{color:var(--muted)}</p>
-<p class="p1">.status{font-family:var(--f-mono);font-size:.9rem;color:var(--muted)}</p>
-<p class="p1">body{font-family:var(--f-body);font-size:16px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}</p>
-<p class="p1">.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:20px}</p>
-<p class="p1">h1,h2{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}</p>
-<p class="p1">h1{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800}</p>
-<p class="p1">h2{font-size:1.25rem;font-weight:600}</p>
-<p class="p1">p{margin:0;max-width:65ch}</p>
-<p class="p1">.eyebrow{font-family:var(--f-mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}</p>
-<p class="p1">.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:16px}</p>
-<p class="p1">button{font:inherit;cursor:pointer}</p>
-<p class="p1">.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:12px 22px;font-weight:700;align-self:flex-start}</p>
-<p class="p1">.btn:focus-visible,.item:focus-visible,#view:focus-visible{outline:3px solid var(--reward);outline-offset:3px}</p>
-<p class="p1">.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}</p>
-<p class="p1">.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}</p>
-<p class="p1">.item{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:18px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--fg)}</p>
-<p class="p1">.item .ic{font-size:2.6rem;line-height:1}</p>
-<p class="p1">.item[aria-pressed="true"]{border-color:var(--accent)}</p>
-<p class="p1">.instr{font-size:1.05rem;display:flex;flex-direction:column;gap:12px}</p>
-<p class="p1">.instr strong{color:var(--accent)}</p>
-<p class="p1">.game{display:flex;flex-direction:column;gap:12px}</p>
-<p class="p1">.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--f-mono);font-variant-numeric:tabular-nums}</p>
-<p class="p1">.hud .big{font-size:1.5rem;font-weight:500}</p>
-<p class="p1">#view{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;max-width:100%;background:#cfdbe4;cursor:pointer}</p>
-<p class="p1">#view canvas{display:block;width:100%;height:100%}</p>
-<p class="p1">#view.busy{cursor:default}</p>
-<p class="p1">.outcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;flex-direction:column;gap:6px}</p>
-<p class="p1">.outcome .ic{font-size:clamp(3rem,12vw,6rem);line-height:1;animation:pop .45s ease-out;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}</p>
-<p class="p1">.outcome .plus{font-family:var(--f-mono);color:#7a4a0c;font-size:1.3rem;font-weight:500;background:#fff7ea;padding:2px 10px;border-radius:6px}</p>
-<p class="p1">@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}</p>
-<p class="p1">.keys{font-size:.9rem;color:var(--muted)}</p>
-<p class="p1">kbd{font-family:var(--f-mono);border:1px solid var(--line);border-radius:4px;padding:0 6px;background:var(--surface)}</p>
-<p class="p1">details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px}</p>
-<p class="p1">summary{cursor:pointer;font-weight:700}</p>
-<p class="p1">.exp{display:flex;flex-direction:column;gap:12px;margin-top:12px;font-size:.92rem}</p>
-<p class="p1">.exp label{display:flex;gap:8px;align-items:center}</p>
-<p class="p1">.exp input[type=number]{width:80px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px}</p>
-<p class="p1">.mono{font-family:var(--f-mono);font-size:.85rem;font-variant-numeric:tabular-nums}</p>
-<p class="p1">.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}</p>
-<p class="p1">.stat{border-top:2px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}</p>
-<p class="p1">.stat .v{font-family:var(--f-mono);font-size:1.3rem;font-variant-numeric:tabular-nums}</p>
-<p class="p1">.stat .k{font-size:.82rem;color:var(--muted)}</p>
-<p class="p1">.tbl{overflow-x:auto}</p>
-<p class="p1">table{border-collapse:collapse;font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums}</p>
-<p class="p1">td,th{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left}</p>
-<p class="p1">textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}</p>
-<p class="p1">.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}</p>
-<p class="p1">@media (prefers-reduced-motion: reduce){.outcome .ic{animation:none}}</p>
-<p class="p1">&lt;/style&gt;</p>
-<p class="p1">&lt;/head&gt;</p>
-<p class="p1">&lt;body&gt;</p>
-<p class="p1">&lt;div class="wrap"&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;section class="panel" id="s-choice"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;span class="eyebrow"&gt;Étape 1 sur 2&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;h1&gt;Choisissez l'item que vous préférez&lt;/h1&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="items" id="items"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;label class="field" for="pseudo"&gt;Votre pseudo</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;input id="pseudo" type="text" maxlength="30" autocomplete="nickname" placeholder="ex. lucie_92"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;small&gt;Utilisez le même pseudo à chaque partie.&lt;/small&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;button class="btn" id="b-choice" disabled&gt;Valider&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/section&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;section class="panel" id="s-instr" hidden&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;span class="eyebrow"&gt;Étape 2 sur 2&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;h1&gt;Consignes&lt;/h1&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="instr"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p&gt;Votre objectif : récolter le plus possible de &lt;strong class="itemname"&gt;&lt;/strong&gt; en &lt;strong id="dur-txt"&gt;2 minutes&lt;/strong&gt;.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p&gt;Vous êtes dans une arène. Trois petits autels identiques sont disposés autour de son centre. Lorsque vous vous tenez devant l'un d'eux, vous voyez les deux autres en face de vous. Cliquez à gauche ou à droite de l'écran (ou utilisez les flèches &lt;kbd&gt;←&lt;/kbd&gt; &lt;kbd&gt;→&lt;/kbd&gt;) pour vous rendre à l'un d'eux.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p&gt;En arrivant à un autel, vous pouvez obtenir un item, ou rien.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p&gt;Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;button class="btn" id="b-start"&gt;Commencer&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/section&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;section class="game" id="s-game" hidden&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="hud"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;span&gt;&lt;span class="big" id="score"&gt;0&lt;/span&gt; &lt;span class="itemname"&gt;&lt;/span&gt;&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;span class="big" id="timer"&gt;2:00&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div id="view" tabindex="0" aria-label="Vue de l'arène. Cliquez à gauche ou à droite pour vous déplacer."&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div class="outcome" id="outcome"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;p class="keys"&gt;Cliquez sur la moitié gauche ou droite de la vue, ou utilisez &lt;kbd&gt;←&lt;/kbd&gt; &lt;kbd&gt;→&lt;/kbd&gt;.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/section&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;section class="panel" id="s-end" hidden&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;span class="eyebrow"&gt;Terminé&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;h1 id="end-title"&gt;&lt;/h1&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;p&gt;Merci pour votre participation.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;p class="status" id="send-status"&gt;&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="row"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;button class="btn ghost" id="b-resend" hidden&gt;Renvoyer les résultats&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;button class="btn ghost" id="b-restart"&gt;Rejouer&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/section&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;details id="exp" hidden&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;summary&gt;Panneau expérimentateur&lt;/summary&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="exp"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div class="row"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;label&gt;Durée (s) &lt;input id="o-dur" type="number" min="20" max="900" value="120"&gt;&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;label&gt;Temps de trajet (ms) &lt;input id="o-travel" type="number" min="0" max="5000" value="1500"&gt;&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;label&gt;&lt;input id="o-cues" type="checkbox" checked&gt; Repères distaux visibles (tribune, porte, colonne, ombres)&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;label&gt;&lt;input id="o-debug" type="checkbox"&gt; Afficher l'état caché pendant le jeu (débogage)&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p class="mono" id="mapping"&gt;&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p class="mono" id="debug" hidden&gt;&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;p class="mono"&gt;Mode test (adresse avec ?exp). Codage des lieux : 0 = Det, 1 = Load, 2 = Res.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;div id="results" hidden style="display:flex;flex-direction:column;gap:12px"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;h2&gt;Résultats de la session&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div class="stats" id="stats"&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div class="tbl"&gt;&lt;table id="trip"&gt;&lt;/table&gt;&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;label for="csv"&gt;Aperçu : fichier participant (1 ligne)&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;textarea id="csv" readonly style="min-height:90px"&gt;&lt;/textarea&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;label for="csv2"&gt;Aperçu : visites (1 ligne = 1 visite)&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;textarea id="csv2" readonly&gt;&lt;/textarea&gt;</p>
-<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>&lt;/details&gt;</p>
-<p class="p1">&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1">&lt;script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"&gt;&lt;/script&gt;</p>
-<p class="p1">&lt;script&gt;</p>
-<p class="p1">(function(){</p>
-<p class="p1">/* =====================<span class="Apple-converted-space">  </span>CONFIGURATION<span class="Apple-converted-space">  </span>===================== */</p>
-<p class="p1">const CONFIG={</p>
-<p class="p1"><span class="Apple-converted-space">  </span>ENDPOINT:"https://script.googleusercontent.com/macros/echo?user_content_key=AUkAhnQNsJHdDKc_HW5ZzwawCV1jpv2sM-IuNQQpEL0R6r9XpmAQT9jajSkWBkpWU7I0mEjcvMqABd9IFfB6Wecd8xZBD2juobC4mB92GuUyGnxMfGv3hkvuBhJwsrICd-vTlYw6cIW5sFV2gWY__BOH4dxYSR_UzAj3AC1Qid5nE1bg1OeSrwoOWrNkYVgLVJlk9L639ngGrmVwKNJm1OM3bS4haV_aBQOmhfdWANN0srCvvFPBBbhGFmRtGTTv6of-DEvtvaZRyShfI-K3DHuGYUYwS6JOZw&amp;lib=MrscJGHHDY3Q2zQ2vfZ6Jdg1DNUiKMde3", <span class="Apple-converted-space">  </span>// URL de l'application Web Google Apps Script (finit par /exec)</p>
-<p class="p1"><span class="Apple-converted-space">  </span>DUREE_S:120, <span class="Apple-converted-space">        </span>// durée d'une partie, en secondes</p>
-<p class="p1"><span class="Apple-converted-space">  </span>TRAJET_MS:1500,<span class="Apple-converted-space">      </span>// durée d'un déplacement entre deux autels</p>
-<p class="p1"><span class="Apple-converted-space">  </span>REPERES:true <span class="Apple-converted-space">        </span>// tribune, porte et colonne visibles</p>
-<p class="p1">};</p>
-<p class="p1">/* =========================================================== */</p>
-<p class="p1">const ITEMS=[</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"chocolat",n:"Tablettes de chocolat",s:"tablette de chocolat",ic:"🍫"},</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"bonbons",n:"Bonbons",s:"bonbon",ic:"🍬"},</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"livres",n:"Livres",s:"livre",ic:"📚"},</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"fruits",n:"Fruits",s:"fruit",ic:"🍎"},</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"cafe",n:"Cafés",s:"café",ic:"☕"},</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{id:"fleurs",n:"Fleurs",s:"fleur",ic:"🌷"}</p>
-<p class="p1">];</p>
-<p class="p1">const $=id=&gt;document.getElementById(id);</p>
-<p class="p1">let item=null,S=null,busy=false,tick=null;</p>
-<p class="p1">const TEST=/[?&amp;]exp\b/.test(location.search);</p>
-<p class="p1">$("exp").hidden=!TEST;</p>
-<p class="p1">$("o-dur").value=CONFIG.DUREE_S;$("o-travel").value=CONFIG.TRAJET_MS;$("o-cues").checked=CONFIG.REPERES;</p>
-<p class="p1">const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};</p>
-<p class="p1">$("pseudo").value=LS.get("reserv_pseudo")||"";</p>
-<p class="p1">const cleanPseudo=()=&gt;$("pseudo").value.trim().replace(/\s+/g,"_").replace(/[^\p{L}\p{N}_-]/gu,"").slice(0,30);</p>
-<p class="p1">function canGo(){$("b-choice").disabled=!(item&amp;&amp;cleanPseudo())}</p>
-<p class="p1">$("pseudo").addEventListener("input",canGo);</p>
-<p class="p2"><br></p>
-<p class="p1">/* ---------- écrans ---------- */</p>
-<p class="p1">const box=$("items");</p>
-<p class="p1">ITEMS.forEach(it=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const b=document.createElement("button");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>b.className="item";b.id="it-"+it.id;b.setAttribute("aria-pressed","false");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>b.innerHTML=`&lt;span class="ic"&gt;${it.ic}&lt;/span&gt;&lt;span&gt;${it.n}&lt;/span&gt;`;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>b.onclick=()=&gt;{item=it;box.querySelectorAll(".item").forEach(x=&gt;x.setAttribute("aria-pressed",x===b));canGo()};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>box.appendChild(b);</p>
-<p class="p1">});</p>
-<p class="p1">$("b-choice").onclick=()=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!item||!cleanPseudo())return;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>LS.set("reserv_pseudo",cleanPseudo());</p>
-<p class="p1"><span class="Apple-converted-space">  </span>document.querySelectorAll(".itemname").forEach(e=&gt;e.textContent=item.n.toLowerCase());</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const d=+$("o-dur").value;$("dur-txt").textContent=d%60===0?`${d/60} minute${d&gt;60?"s":""}`:`${d} secondes`;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>show("s-instr");</p>
-<p class="p1">};</p>
-<p class="p1">function show(id){["s-choice","s-instr","s-game","s-end"].forEach(s=&gt;$(s).hidden=s!==id)}</p>
-<p class="p2"><br></p>
-<p class="p1">/* ---------- géométrie de l'arène ---------- */</p>
-<p class="p1">const R_ARENA=24, R_LOC=9, EYE=1.7, PITCH=-0.06;</p>
-<p class="p1">const LOC_DEG=[90,210,330]; <span class="Apple-converted-space">                      </span>// emplacements équidistants du centre</p>
-<p class="p1">const LOC=LOC_DEG.map(a=&gt;{const r=a*Math.PI/180;return {x:R_LOC*Math.cos(r),z:R_LOC*Math.sin(r)}});</p>
-<p class="p1">// côté gauche/droite calculé depuis chaque emplacement, regard vers le centre</p>
-<p class="p1">const LEFT=[],RIGHT=[];</p>
-<p class="p1">LOC.forEach((p,i)=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const fx=-p.x,fz=-p.z, rx=-fz, rz=fx;<span class="Apple-converted-space">            </span>// vecteur droite = avant × haut</p>
-<p class="p1"><span class="Apple-converted-space">  </span>[0,1,2].filter(j=&gt;j!==i).forEach(j=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const d=(LOC[j].x-p.x)*rx+(LOC[j].z-p.z)*rz;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if(d&gt;0)RIGHT[i]=j;else LEFT[i]=j;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>});</p>
-<p class="p1">});</p>
-<p class="p1">const yawTo=(a,b)=&gt;Math.atan2(-(b.x-a.x),-(b.z-a.z));</p>
-<p class="p1">const C0={x:0,z:0};</p>
-<p class="p2"><br></p>
-<p class="p1">/* ---------- scène 3D ---------- */</p>
-<p class="p1">let renderer,scene,camera,cues,sun,flames=[],anim=null,cam={x:0,z:0,yaw:0},built=false;</p>
-<p class="p1">function tex(w,h,draw,rx,ry){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.encoding=THREE.sRGBEncoding;return t}</p>
-<p class="p1">function noise(g,w,h,base,amp,n){g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i&lt;n;i++){const v=(Math.random()-.5)*amp;g.fillStyle=v&gt;0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}}</p>
-<p class="p1">function blocks(g,w,h,base,bw,bh){noise(g,w,h,base,.12,4000);g.strokeStyle="rgba(60,45,30,.35)";g.lineWidth=2;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(let y=0;y&lt;h;y+=bh){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();const off=(y/bh)%2?bw/2:0;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>for(let x=off;x&lt;w;x+=bw){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+bh);g.stroke()}}}</p>
-<p class="p1">const M=(c,o)=&gt;new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));</p>
-<p class="p2"><br></p>
-<p class="p1">function build(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const host=$("view");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>renderer=new THREE.WebGLRenderer({antialias:true});</p>
-<p class="p1"><span class="Apple-converted-space">  </span>renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>renderer.outputEncoding=THREE.sRGBEncoding;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>host.insertBefore(renderer.domElement,host.firstChild);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>scene=new THREE.Scene();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>scene.background=new THREE.Color(0xb9cfe0);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>scene.fog=new THREE.Fog(0xb9cfe0,60,140);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>camera=new THREE.PerspectiveCamera(58.7,16/9,0.1,400); <span class="Apple-converted-space">  </span>// ≈ 90° de champ horizontal en 16:9</p>
-<p class="p1"><span class="Apple-converted-space">  </span>camera.rotation.order="YXZ";</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>scene.add(new THREE.HemisphereLight(0xe6eef5,0xa8865a,0.75));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>sun=new THREE.DirectionalLight(0xfff0d4,0.95);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>sun.position.set(28,40,-14);sun.castShadow=true;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:120});</p>
-<p class="p1"><span class="Apple-converted-space">  </span>sun.shadow.mapSize.set(2048,2048);scene.add(sun);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>// sable</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const sand=new THREE.Mesh(new THREE.CircleGeometry(R_ARENA,96),M(0xffffff,{map:tex(512,512,(g,w,h)=&gt;noise(g,w,h,"#d8be8c",.22,30000),10,10)}));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>sand.rotation.x=-Math.PI/2;sand.receiveShadow=true;scene.add(sand);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>// mur du podium</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const podium=new THREE.Mesh(new THREE.CylinderGeometry(R_ARENA,R_ARENA,4,128,1,true),</p>
-<p class="p1"><span class="Apple-converted-space">    </span>M(0xffffff,{map:tex(512,128,(g,w,h)=&gt;blocks(g,w,h,"#c9b597",64,32),24,1),side:THREE.BackSide}));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>podium.position.y=2;podium.receiveShadow=true;scene.add(podium);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const cope=new THREE.Mesh(new THREE.TorusGeometry(R_ARENA,0.18,6,128),M(0xb9a27f));cope.rotation.x=Math.PI/2;cope.position.y=4;scene.add(cope);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>// gradins (profil en escalier)</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const pts=[new THREE.Vector2(R_ARENA,4)];let r=R_ARENA,y=4;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(let i=0;i&lt;14;i++){r+=1.15;pts.push(new THREE.Vector2(r,y));y+=0.7;pts.push(new THREE.Vector2(r,y))}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const seats=new THREE.Mesh(new THREE.LatheGeometry(pts,128),</p>
-<p class="p1"><span class="Apple-converted-space">    </span>M(0xffffff,{map:tex(256,256,(g,w,h)=&gt;noise(g,w,h,"#cdbb9e",.25,12000),20,6),side:THREE.DoubleSide}));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>seats.receiveShadow=true;scene.add(seats);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>// façade à arcades en haut</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const RF=r,YF=y;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const facade=new THREE.Mesh(new THREE.CylinderGeometry(RF,RF,9,128,1,true),</p>
-<p class="p1"><span class="Apple-converted-space">    </span>M(0xffffff,{side:THREE.BackSide,map:tex(512,256,(g,w,h)=&gt;{blocks(g,w,h,"#c4ad8b",64,32);</p>
-<p class="p1"><span class="Apple-converted-space">      </span>g.fillStyle="#6b5a46";for(let i=0;i&lt;4;i++){const x=i*128+34,aw=60;g.beginPath();g.moveTo(x,h);g.lineTo(x,110);g.arc(x+aw/2,110,aw/2,Math.PI,0);g.lineTo(x+aw,h);g.fill()}</p>
-<p class="p1"><span class="Apple-converted-space">      </span>g.fillStyle="rgba(80,60,40,.5)";g.fillRect(0,48,w,8)},16,1)}));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>facade.position.y=YF+4.5;scene.add(facade);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>// petits autels identiques, placés juste derrière le point où l'on se tient :</p>
-<p class="p1"><span class="Apple-converted-space">  </span>// en arrivant on est devant l'autel, dos à lui, face au centre, et on ne le voit donc pas</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const altarStone=M(0xd9d0c1),altarDark=M(0xb8ad9a),pave=M(0xb5a78f);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const BEHIND=1.3;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>LOC.forEach(p=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const g=new THREE.Group();</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const slab=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.06,2.6),pave);slab.position.set(0,0.03,0.7);g.add(slab);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const base=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.2,0.8),altarDark);base.position.y=0.1;g.add(base);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const shaft=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.7,0.55),altarStone);shaft.position.y=0.55;g.add(shaft);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const top=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.14,0.75),altarDark);top.position.y=0.97;g.add(top);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>for(const x of[-0.38,0.38]){const v=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.75,14),altarStone);v.rotation.x=Math.PI/2;v.position.set(x,1.1,0);g.add(v)}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const fr=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.35,0.02),altarDark);fr.position.set(0,0.55,0.285);g.add(fr);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>g.traverse(m=&gt;{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const k=(R_LOC+BEHIND)/R_LOC;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>g.position.set(p.x*k,0,p.z*k);g.lookAt(0,0,0);scene.add(g);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>// repères distaux, chacun à l'opposé d'un emplacement (visible au centre du champ depuis celui-ci)</p>
-<p class="p1"><span class="Apple-converted-space">  </span>cues=new THREE.Group();scene.add(cues);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const place=(obj,deg,rad,yy)=&gt;{const a=deg*Math.PI/180;obj.position.set(rad*Math.cos(a),yy,rad*Math.sin(a));obj.lookAt(0,yy,0);cues.add(obj)};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>// 1. tribune impériale (pulvinar)</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{const g=new THREE.Group(),marble=M(0xeee7dc),red=M(0x9b2a1e);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const plat=new THREE.Mesh(new THREE.BoxGeometry(9,0.6,3.5),marble);plat.position.set(0,0,1.2);g.add(plat);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>for(const x of[-4,-1.4,1.4,4]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,4,14),marble);c.position.set(x,2.2,0.0);g.add(c)}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const ent=new THREE.Mesh(new THREE.BoxGeometry(9.4,0.7,3.8),marble);ent.position.set(0,4.4,1.2);g.add(ent);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const roof=new THREE.Mesh(new THREE.CylinderGeometry(0.01,2.2,9.6,3,1),red);roof.rotation.z=Math.PI/2;roof.position.set(0,5.4,1.2);roof.scale.set(1,1,0.9);g.add(roof);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const drape=new THREE.Mesh(new THREE.BoxGeometry(8,1.6,0.08),red);drape.position.set(0,-0.6,-0.6);g.add(drape);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>place(g,270,R_ARENA+1.6,4.3);}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>// 2. grande porte</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{const g=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x2a211a}),fr=M(0xa6916f);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const sh=new THREE.Shape();sh.moveTo(-2.2,0);sh.lineTo(-2.2,3.4);sh.absarc(0,3.4,2.2,Math.PI,0,true);sh.lineTo(2.2,0);sh.lineTo(-2.2,0);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const hole=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),dark);hole.position.z=0.02;g.add(hole);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const arch=new THREE.Mesh(new THREE.TorusGeometry(2.45,0.3,8,24,Math.PI),fr);arch.position.set(0,3.4,0.15);g.add(arch);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>for(const x of[-2.45,2.45]){const p=new THREE.Mesh(new THREE.BoxGeometry(0.6,3.4,0.5),fr);p.position.set(x,1.7,0.15);g.add(p)}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>for(const x of[-4,4]){const b=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.05,3),M(0x7d2318));b.position.set(x,2.6,0.1);b.rotation.x=Math.PI/2;g.add(b)}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>place(g,30,R_ARENA-0.05,0);}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>// 3. colonne surmontée d'une statue dorée</p>
-<p class="p1"><span class="Apple-converted-space">  </span>{const g=new THREE.Group(),marble=M(0xe9e2d6),gold=M(0xc9a13b,{emissive:0x2a1a00});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const ped=new THREE.Mesh(new THREE.BoxGeometry(2,1.2,2),marble);ped.position.y=0.6;g.add(ped);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const col=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,9,24),marble);col.position.y=5.7;g.add(col);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const cap=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.5,1.6),marble);cap.position.y=10.4;g.add(cap);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const body=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.5,2,12),gold);body.position.y=11.7;g.add(body);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const head=new THREE.Mesh(new THREE.SphereGeometry(0.32,16,12),gold);head.position.y=13;g.add(head);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,1.4,8),gold);arm.position.set(0.55,12.6,0);arm.rotation.z=-0.6;g.add(arm);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const spear=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,4,6),gold);spear.position.set(-0.6,12.2,0);g.add(spear);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>g.traverse(m=&gt;{if(m.isMesh)m.castShadow=true});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>place(g,150,R_ARENA-1.6,0);}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">  </span>window.addEventListener("resize",resize);resize();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>built=true;requestAnimationFrame(loop);</p>
-<p class="p1">}</p>
-<p class="p1">function resize(){if(!renderer)return;const w=$("view").clientWidth,h=Math.round(w*9/16);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}</p>
-<p class="p1">function setCues(){if(!built)return;cues.visible=$("o-cues").checked;sun.castShadow=$("o-cues").checked}</p>
-<p class="p2"><br></p>
-<p class="p1">function angLerp(a,b,t){let d=b-a;while(d&gt;Math.PI)d-=2*Math.PI;while(d&lt;-Math.PI)d+=2*Math.PI;return a+d*t}</p>
-<p class="p1">const ease=t=&gt;t&lt;.5?2*t*t:1-Math.pow(-2*t+2,2)/2;</p>
-<p class="p1">function poseAt(i){cam.x=LOC[i].x;cam.z=LOC[i].z;cam.yaw=yawTo(LOC[i],C0)}</p>
-<p class="p1">function loop(now){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(anim){</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const t=Math.min(1,(now-anim.t0)/anim.dur),a=LOC[anim.from],b=LOC[anim.to];</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const y1=yawTo(a,C0),y2=yawTo(a,b),y3=yawTo(b,C0);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if(t&lt;.25){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,y2,ease(t/.25))}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>else if(t&lt;.75){const u=ease((t-.25)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=y2}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>else{cam.x=b.x;cam.z=b.z;cam.yaw=angLerp(y2,y3,ease((t-.75)/.25))}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if(t&gt;=1){const cb=anim.cb;anim=null;cb()}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>camera.position.set(cam.x,EYE,cam.z);camera.rotation.set(PITCH,cam.yaw,0);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!$("s-game").hidden)renderer.render(scene,camera);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>requestAnimationFrame(loop);</p>
-<p class="p1">}</p>
-<p class="p2"><br></p>
-<p class="p1">/* ---------- logique de la tâche ---------- */</p>
-<p class="p1">function shuffle(a){for(let i=a.length-1;i&gt;0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}</p>
-<p class="p1">$("b-start").onclick=start;</p>
-<p class="p1">function start(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const roles=shuffle(["D","L","R"]);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>S={roles,pos:Math.floor(Math.random()*3),counter:0,score:0,log:[],pid:cleanPseudo(),sess:"__T__",date:Date.now(),</p>
-<p class="p1"><span class="Apple-converted-space">     </span>dur:(+$("o-dur").value||120)*1000,travel:Math.max(0,+$("o-travel").value||0),ended:false};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const pL=roles.indexOf("L"),pR=roles.indexOf("R");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const dirLRD=LEFT[pL]===pR?"gauche (←)":"droite (→)";</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("mapping").textContent=`Emplacements → rôles : ${roles.map((r,i)=&gt;"P"+i+"="+r).join("<span class="Apple-converted-space">  </span>")} · Départ : P${S.pos} · L→R→D = tourner toujours à ${dirLRD}`;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("score").textContent="0";$("results").hidden=true;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>show("s-game");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!built)build();else resize();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>setCues();poseAt(S.pos);busy=false;$("view").classList.remove("busy");$("view").focus();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>S.t0=performance.now();updDebug();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>clearInterval(tick);tick=setInterval(()=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const left=Math.max(0,S.dur-(performance.now()-S.t0)),s=Math.ceil(left/1000);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>$("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if(left&lt;=0&amp;&amp;!busy)end();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>},200);</p>
-<p class="p1">}</p>
-<p class="p1">function updDebug(){const d=$("debug");d.hidden=!$("o-debug").checked;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(S)d.textContent=`État : P${S.pos} (${S.roles[S.pos]}) · compteur = ${S.counter} · gauche → ${S.roles[LEFT[S.pos]]}, droite → ${S.roles[RIGHT[S.pos]]}`}</p>
-<p class="p1">$("o-debug").onchange=updDebug;$("o-cues").onchange=setCues;</p>
-<p class="p2"><br></p>
-<p class="p1">function go(side){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!S||S.ended||busy)return;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(performance.now()-S.t0&gt;=S.dur){end();return}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>busy=true;$("view").classList.add("busy");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const from=S.pos,to=side==="G"?LEFT[from]:RIGHT[from],tChoice=performance.now()-S.t0;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const arrive=()=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const role=S.roles[to];let rew=0;const cAvant=S.counter;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>if(role==="D")rew=1;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>else if(role==="L")S.counter++;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>else if(role==="R"&amp;&amp;S.counter&gt;0){rew=1;S.counter--}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>S.pos=to;S.score+=rew;poseAt(to);</p>
-<p class="p1"><span class="Apple-converted-space">    </span>S.log.push({tChoice,tArr:performance.now()-S.t0,side,from,to,role,rew,cAvant,cApres:S.counter});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>$("score").textContent=S.score;updDebug();</p>
-<p class="p1"><span class="Apple-converted-space">    </span>const o=$("outcome");o.innerHTML=rew?`&lt;span class="ic"&gt;${item.ic}&lt;/span&gt;&lt;span class="plus"&gt;+1&lt;/span&gt;`:"";</p>
-<p class="p1"><span class="Apple-converted-space">    </span>setTimeout(()=&gt;{o.innerHTML="";busy=false;$("view").classList.remove("busy");if(performance.now()-S.t0&gt;=S.dur)end()},rew?650:450);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(S.travel&gt;0)anim={from,to,t0:performance.now(),dur:S.travel,cb:arrive};else arrive();</p>
-<p class="p1">}</p>
-<p class="p1">$("view").addEventListener("click",e=&gt;{const r=$("view").getBoundingClientRect();go(e.clientX-r.left&lt;r.width/2?"G":"D")});</p>
-<p class="p1">document.addEventListener("keydown",e=&gt;{</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if($("s-game").hidden)return;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(e.key==="ArrowLeft"){e.preventDefault();go("G")}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(e.key==="ArrowRight"){e.preventDefault();go("D")}</p>
-<p class="p1">});</p>
-<p class="p2"><br></p>
-<p class="p1">function end(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(S.ended)return;S.ended=true;clearInterval(tick);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("end-title").textContent=`Vous avez récolté ${S.score} ${S.score&gt;1?item.n.toLowerCase():item.s}.`;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>show("s-end");analyse();</p>
-<p class="p1">}</p>
-<p class="p1">$("b-restart").onclick=()=&gt;{item=null;S=null;box.querySelectorAll(".item").forEach(x=&gt;x.setAttribute("aria-pressed","false"));canGo();$("mapping").textContent="";$("debug").textContent="";</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("send-status").textContent="";$("b-resend").hidden=true;show("s-choice")};</p>
-<p class="p2"><br></p>
-<p class="p1">/* ---------- export : même format que les fichiers souris ---------- */</p>
-<p class="p1">const CODE={D:0,L:1,R:2},NAME=["Det","Load","Res"];</p>
-<p class="p1">const COLS=["Fichier","Participant","Tentative","NbChoix","NbRew","proba0","proba1","proba2","gamble0","gamble1","gamble2","right","circle","repet",</p>
-<p class="p1"><span class="Apple-converted-space">  </span>"success","ret","seq_point","seq_uturn","seq_stim",</p>
-<p class="p1"><span class="Apple-converted-space">  </span>"load","zero","traj_reward","consécutif","laborieuse","accumulatrice","direct","causalrl","proba_empty","proba_charged","delta_Det",</p>
-<p class="p1"><span class="Apple-converted-space">  </span>"circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness"];</p>
-<p class="p1">const VCOLS=["participant","tentative","fichier","visite","lieu","lieu_nom","autel","lieu_precedent","cote","t_choix_s","t_arrivee_s",</p>
-<p class="p1"><span class="Apple-converted-space">  </span>"duree_trajet_s","temps_sur_place_s","recompense","compteur_avant","compteur_apres","uturn","item","reperes"];</p>
-<p class="p1">const pyList=a=&gt;"["+a.map(x=&gt;Number.isNaN(x)?"nan":String(x)).join(", ")+"]";</p>
-<p class="p1">const num=x=&gt;(x===null||x===undefined||Number.isNaN(x))?"":String(x);</p>
-<p class="p1">const q=v=&gt;{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};</p>
-<p class="p1">const csvLine=a=&gt;a.map(q).join(",");</p>
-<p class="p1">const pad=(x,k=2)=&gt;String(x).padStart(k,"0");</p>
-<p class="p1">const mean=a=&gt;a.length?a.reduce((x,y)=&gt;x+y,0)/a.length:NaN;</p>
-<p class="p1">let current=null;</p>
-<p class="p2"><br></p>
-<p class="p1">/* Portage exact de Analyse_comportement_RESERVOIR (métriques "evo") et du script des métriques "any",</p>
-<p class="p1"><span class="Apple-converted-space">   </span>cas limites compris (valeurs 0 quand une liste est vide, comptages re.findall non chevauchants). */</p>
-<p class="p1">const pyNum=x=&gt;Number.isNaN(x)?"nan":String(x);</p>
-<p class="p1">const cntPat=(str,pat)=&gt;(str.match(new RegExp(pat,"g"))||[]).length; <span class="Apple-converted-space">  </span>// = len(re.findall(pat, str))</p>
-<p class="p1">const countOf=(a,v)=&gt;a.filter(x=&gt;x===v).length;</p>
-<p class="p1">function m_gambles(sp){const G=[[],[],[]];for(let i=0;i&lt;sp.length-1;i++)G[sp[i]].push(sp[i+1]);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return [G[0].length?countOf(G[0],1)/G[0].length:0,G[1].length?countOf(G[1],2)/G[1].length:0,G[2].length?countOf(G[2],0)/G[2].length:0]}</p>
-<p class="p1">function m_distrib(sp){const n=sp.length;return n?[0,1,2].map(k=&gt;countOf(sp,k)/n):[0,0,0]}</p>
-<p class="p1">function m_retour(sp){const ll=sp.length;if(ll===0||ll-2===0)return 0;let r=0;for(let i=0;i&lt;ll-2;i++)if(sp[i]===sp[i+2])r++;return ll-2&gt;0?r/(ll-2):0}</p>
-<p class="p1">function m_empty(sp,st){let zero=0,moy=0;const traj=[];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(let i=0;i&lt;sp.length-2;i++){if(sp[i]===2&amp;&amp;st[i]===0){let c=1;zero++;let stop=i+1;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>while(st[stop]!==1&amp;&amp;sp[stop]!==2&amp;&amp;stop&lt;sp.length-1){c++;stop++}if(c&lt;3)moy++;traj.push(c)}}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const ta=traj.length?traj.reduce((a,b)=&gt;a+b,0)/traj.length:0,c2=countOf(sp,2);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return c2===0?[0,zero,ta]:[zero/c2,zero,ta]}</p>
-<p class="p1">function m_perso(str,n){if(n===0)return [0,0,0,0];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return [(cntPat(str,"02")+cntPat(str,"20"))/n,(cntPat(str,"01")+cntPat(str,"10"))/n,(cntPat(str,"21")+cntPat(str,"12"))/n,cntPat(str,"12")/(n/2)]}</p>
-<p class="p1">function m_circu(str,n){if(n===0)return 0;let c=0;for(const p of["012","021","102","120","201","210"])c+=cntPat(str,p);return c===0?0:c/(n-2)}</p>
-<p class="p1">function m_consecutif(str,sp){const b=countOf(sp,1);return b===0?0:cntPat(str,"12")/b}</p>
-<p class="p1">function m_accumulation(sp,st){const n=sp.length,l1=[];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(let i=0;i&lt;n;i++){if(sp[i]===1){let acc=1,stop=i;while(sp[stop]!==2&amp;&amp;stop&lt;n-1){stop++;if(sp[stop]===1)acc++}l1.push(acc)}}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!l1.length)return [0,0,0];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const moyA=l1.reduce((a,b)=&gt;a+b,0)/l1.length,maxA=Math.max(...l1),l2=[];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(let i=9;i&lt;n;i++){if(sp[i]===2&amp;&amp;st[i]===0){let a=0,stop=i+1;while(stop&lt;n-2&amp;&amp;sp[stop]!==2){stop++;if(sp[stop]===1)a++}l2.push(a)}}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return [maxA,moyA,l2.length?l2.reduce((a,b)=&gt;a+b,0)/l2.length:0]}</p>
-<p class="p1">function m_delta(sp){let c=0;const cnt=sp.map(loc=&gt;{if(loc===1)c++;if(loc===2&amp;&amp;c&gt;0)c--;return c});</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const E=[],C=[];for(let i=0;i&lt;sp.length-1;i++)if(sp[i]===0)(cnt[i]&gt;0?C:E).push(sp[i+1]===1?1:0);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!E.length&amp;&amp;!C.length)return [NaN,NaN,NaN];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>let pe=E.length?mean(E):NaN,pc=C.length?mean(C):NaN;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(Number.isNaN(pc))pe=0;<span class="Apple-converted-space">            </span>// reproduit le script d'origine (voir remarque)</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(Number.isNaN(pc))pc=0;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return [pe,pc,pe-pc]}</p>
-<p class="p1">function m_repet(str,n){if(n===0)return 0;let m3=0,m2=0;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>for(const a of[0,1,2])for(const b of[0,1,2]){m2=Math.max(m2,cntPat(str,""+a+b));for(const c of[0,1,2])m3=Math.max(m3,cntPat(str,""+a+b+c))}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return m3&gt;=m2?m3/(n/3):m2/(n/2)}</p>
-<p class="p1">function m_tauxSucc(sp,st,k){const B=countOf(sp,k);if(B===0)return 0;let r=0;sp.forEach((x,i)=&gt;{if(x===k&amp;&amp;st[i]===1)r++});return r/B}</p>
-<p class="p2"><br></p>
-<p class="p1">function summarise(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const L=S.log,n=L.length,sp=L.map(v=&gt;CODE[v.role]),st=L.map(v=&gt;v.rew),str=sp.join("");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const nbRew=st.reduce((a,b)=&gt;a+b,0);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const P=m_distrib(sp),G=m_gambles(sp);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const right=G[0]*P[0]+G[1]*P[1]+G[2]*P[2]-0.5;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const repet=Math.max(G[0],1-G[0])*P[0]+Math.max(G[1],1-G[1])*P[1]+Math.max(G[2],1-G[2])*P[2]-0.5;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const ut=[NaN];for(let i=1;i&lt;n-1;i++)ut.push(sp[i-1]===sp[i+1]?1:0);ut.push(NaN);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const [zero,loadCol,trajRew]=m_empty(sp,st);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const [lab,accu,dir,causal]=m_perso(str,n);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const [pe,pc,dl]=m_delta(sp);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const [maxA,moyA,accSec]=m_accumulation(sp,st);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const d=new Date(S.date);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const fichier=`${S.pid}_reserv_${S.sess}_${pad(d.getDate())}${pad(d.getMonth()+1)}${d.getFullYear()}-${pad(d.getHours())}${pad(d.getMinutes())}`;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const row={Fichier:fichier,Participant:S.pid,Tentative:"__TN__",NbChoix:n,NbRew:nbRew,proba0:P[0],proba1:P[1],proba2:P[2],gamble0:G[0],gamble1:G[1],gamble2:G[2],</p>
-<p class="p1"><span class="Apple-converted-space">    </span>right,circle:Math.abs(right),repet,success:n?nbRew/n:0,ret:m_retour(sp),</p>
-<p class="p1"><span class="Apple-converted-space">    </span>seq_point:pyList(sp),seq_uturn:pyList(ut),seq_stim:pyList(st),</p>
-<p class="p1"><span class="Apple-converted-space">    </span>load:loadCol,zero,traj_reward:trajRew,"consécutif":m_consecutif(str,sp),laborieuse:lab,accumulatrice:accu,direct:dir,causalrl:causal,</p>
-<p class="p1"><span class="Apple-converted-space">    </span>proba_empty:pe,proba_charged:pc,delta_Det:dl,circularity:m_circu(str,n),"Max accumulation":maxA,"Moy accumulation":moyA,</p>
-<p class="p1"><span class="Apple-converted-space">    </span>"Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=&gt;st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n)};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const rowStr=COLS.map(c=&gt;typeof row[c]==="string"?row[c]:pyNum(row[c]));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const visits=L.map((v,j)=&gt;[S.pid,"__TN__",fichier,j+1,CODE[v.role],NAME[CODE[v.role]],v.to,j?CODE[L[j-1].role]:"",v.side,</p>
-<p class="p1"><span class="Apple-converted-space">    </span>(v.tChoice/1000).toFixed(3),(v.tArr/1000).toFixed(3),(S.travel/1000).toFixed(3),j&lt;n-1?((L[j+1].tChoice-v.tArr)/1000).toFixed(3):"",</p>
-<p class="p1"><span class="Apple-converted-space">    </span>v.rew,v.cAvant,v.cApres,Number.isNaN(ut[j])?"":ut[j],item.id,$("o-cues").checked?1:0]);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>return {fichier,rowStr,visits,sp,st};</p>
-<p class="p1">}</p>
-<p class="p1">const sumCSV=rows=&gt;[","+COLS.join(",")].concat(rows.map((r,i)=&gt;i+","+csvLine(r))).join("\n")+"\n";</p>
-<p class="p1">const visCSV=rows=&gt;[VCOLS.join(",")].concat(rows.map(csvLine)).join("\n")+"\n";</p>
-<p class="p2"><br></p>
-<p class="p1">function analyse(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>current=summarise();</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const L=S.log,n=L.length,seq=L.map(v=&gt;v.role);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const cnt=r=&gt;seq.filter(x=&gt;x===r).length;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const Rv=L.filter(v=&gt;v.role==="R"),Rmiss=Rv.filter(v=&gt;!v.rew).length;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const tri={};for(let i=0;i+2&lt;n;i++){const k=seq[i]+seq[i+1]+seq[i+2];tri[k]=(tri[k]||0)+1}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const triN=Math.max(1,n-2),triS=Object.entries(tri).sort((a,b)=&gt;b[1]-a[1]);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const pct=(a,b)=&gt;b?Math.round(100*a/b)+" %":"—";</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const r=Object.fromEntries(COLS.map((c,i)=&gt;[c,current.rowStr[i]]));</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const f3=x=&gt;x===""?"—":(+x).toFixed(3);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const st=[[S.score,"récompenses"],[n,"visites"],[pct(S.score,n),"success (optimum 67 %)"],</p>
-<p class="p1"><span class="Apple-converted-space">    </span>[`${cnt("D")} / ${cnt("L")} / ${cnt("R")}`,"visites 0 / 1 / 2"],[pct(Rmiss,Rv.length),"visites Res non récompensées"],</p>
-<p class="p1"><span class="Apple-converted-space">    </span>[f3(r.right),"right"],[f3(r.repet),"repet"],[f3(r.ret),"ret (demi-tours)"]];</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("stats").innerHTML=st.map(([v,k])=&gt;`&lt;div class="stat"&gt;&lt;span class="v"&gt;${v}&lt;/span&gt;&lt;span class="k"&gt;${k}&lt;/span&gt;&lt;/div&gt;`).join("");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const nm={D:"0",L:"1",R:"2"};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("trip").innerHTML="&lt;tr&gt;&lt;th&gt;Triplet&lt;/th&gt;&lt;th&gt;n&lt;/th&gt;&lt;th&gt;%&lt;/th&gt;&lt;/tr&gt;"+triS.map(([k,v])=&gt;`&lt;tr&gt;&lt;td&gt;${k.split("").map(c=&gt;nm[c]).join("→")}&lt;/td&gt;&lt;td&gt;${v}&lt;/td&gt;&lt;td&gt;${Math.round(100*v/triN)}&lt;/td&gt;&lt;/tr&gt;`).join("");</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("csv").value=sumCSV([current.rowStr]);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("csv2").value=visCSV(current.visits);</p>
-<p class="p1"><span class="Apple-converted-space">  </span>$("results").hidden=false;if(TEST)$("exp").open=true;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>sendData();</p>
-<p class="p1">}</p>
-<p class="p1">let payload=null;</p>
-<p class="p1">function sendData(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>payload={pseudo:S.pid,test:TEST,summaryHeader:COLS,summaryRow:current.rowStr,</p>
-<p class="p1"><span class="Apple-converted-space">    </span>visitHeader:VCOLS,visitRows:current.visits.map(r=&gt;r.map(String))};</p>
-<p class="p1"><span class="Apple-converted-space">  </span>post();</p>
-<p class="p1">}</p>
-<p class="p1">async function post(){</p>
-<p class="p1"><span class="Apple-converted-space">  </span>const st=$("send-status");$("b-resend").hidden=true;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>if(!/^https:\/\//.test(CONFIG.ENDPOINT)){st.textContent="Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.";return}</p>
-<p class="p1"><span class="Apple-converted-space">  </span>st.textContent="Envoi des résultats…";</p>
-<p class="p1"><span class="Apple-converted-space">  </span>try{</p>
-<p class="p1"><span class="Apple-converted-space">    </span>await fetch(CONFIG.ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,</p>
-<p class="p1"><span class="Apple-converted-space">      </span>headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>st.textContent="Résultats enregistrés.";</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}catch(e){</p>
-<p class="p1"><span class="Apple-converted-space">    </span>st.textContent="L'envoi a échoué. Vérifiez votre connexion puis cliquez sur « Renvoyer les résultats ».";</p>
-<p class="p1"><span class="Apple-converted-space">    </span>$("b-resend").hidden=false;</p>
-<p class="p1"><span class="Apple-converted-space">  </span>}</p>
-<p class="p1">}</p>
-<p class="p1">$("b-resend").onclick=post;</p>
-<p class="p1">})();</p>
-<p class="p1">&lt;/script&gt;</p>
-<p class="p1">&lt;/body&gt;</p>
-<p class="p1">&lt;/html&gt;</p>
+<div class="wrap">
+
+  <section class="panel" id="s-choice">
+    <span class="eyebrow">Étape 1 sur 2</span>
+    <h1>Choisissez l'item que vous préférez</h1>
+    <div class="items" id="items"></div>
+    <label class="field" for="pseudo">Votre pseudo
+      <input id="pseudo" type="text" maxlength="30" autocomplete="nickname" placeholder="ex. lucie_92">
+      <small>Utilisez le même pseudo à chaque partie.</small>
+    </label>
+    <button class="btn" id="b-choice" disabled>Valider</button>
+  </section>
+
+  <section class="panel" id="s-instr" hidden>
+    <span class="eyebrow">Étape 2 sur 2</span>
+    <h1>Consignes</h1>
+    <div class="instr">
+      <p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt">2 minutes</strong>.</p>
+      <p>Vous êtes dans une arène. Trois petits autels identiques sont disposés autour de son centre. Lorsque vous vous tenez devant l'un d'eux, vous voyez les deux autres en face de vous. Cliquez à gauche ou à droite de l'écran (ou utilisez les flèches <kbd>←</kbd> <kbd>→</kbd>) pour vous rendre à l'un d'eux.</p>
+      <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
+      <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>
+    </div>
+    <button class="btn" id="b-start">Commencer</button>
+  </section>
+
+  <section class="game" id="s-game" hidden>
+    <div class="hud">
+      <span><span class="big" id="score">0</span> <span class="itemname"></span></span>
+      <span class="big" id="timer">2:00</span>
+    </div>
+    <div id="view" tabindex="0" aria-label="Vue de l'arène. Cliquez à gauche ou à droite pour vous déplacer.">
+      <div class="outcome" id="outcome"></div>
+    </div>
+    <p class="keys">Cliquez sur la moitié gauche ou droite de la vue, ou utilisez <kbd>←</kbd> <kbd>→</kbd>.</p>
+  </section>
+
+  <section class="panel" id="s-end" hidden>
+    <span class="eyebrow">Terminé</span>
+    <h1 id="end-title"></h1>
+    <p>Merci pour votre participation.</p>
+    <p class="status" id="send-status"></p>
+    <div class="row">
+      <button class="btn ghost" id="b-resend" hidden>Renvoyer les résultats</button>
+      <button class="btn ghost" id="b-restart">Rejouer</button>
+    </div>
+  </section>
+
+  <details id="exp" hidden>
+    <summary>Panneau expérimentateur</summary>
+    <div class="exp">
+      <div class="row">
+        <label>Durée (s) <input id="o-dur" type="number" min="20" max="900" value="120"></label>
+        <label>Temps de trajet (ms) <input id="o-travel" type="number" min="0" max="5000" value="1500"></label>
+      </div>
+      <label><input id="o-cues" type="checkbox" checked> Repères distaux visibles (tribune, porte, colonne, ombres)</label>
+      <label><input id="o-debug" type="checkbox"> Afficher l'état caché pendant le jeu (débogage)</label>
+      <p class="mono" id="mapping"></p>
+      <p class="mono" id="debug" hidden></p>
+      <p class="mono">Mode test (adresse avec ?exp). Codage des lieux : 0 = Det, 1 = Load, 2 = Res.</p>
+      <div id="results" hidden style="display:flex;flex-direction:column;gap:12px">
+        <h2>Résultats de la session</h2>
+        <div class="stats" id="stats"></div>
+        <div class="tbl"><table id="trip"></table></div>
+        <label for="csv">Aperçu : fichier participant (1 ligne)</label>
+        <textarea id="csv" readonly style="min-height:90px"></textarea>
+        <label for="csv2">Aperçu : visites (1 ligne = 1 visite)</label>
+        <textarea id="csv2" readonly></textarea>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+/* =====================  CONFIGURATION  ===================== */
+const CONFIG={
+  ENDPOINT:"https://script.google.com/macros/s/AKfycbx5U1wiyi0XiZiBAko8BW0LCfFIpg7hQ_4Ufk9CA05KhuOqxRh3GTXQ0BV9ST_-zOuV/exec",   // URL de l'application Web Google Apps Script (finit par /exec)
+  DUREE_S:120,         // durée d'une partie, en secondes
+  TRAJET_MS:1500,      // durée d'un déplacement entre deux autels
+  REPERES:true         // tribune, porte et colonne visibles
+};
+/* =========================================================== */
+const ITEMS=[
+  {id:"chocolat",n:"Tablettes de chocolat",s:"tablette de chocolat",ic:"🍫"},
+  {id:"bonbons",n:"Bonbons",s:"bonbon",ic:"🍬"},
+  {id:"livres",n:"Livres",s:"livre",ic:"📚"},
+  {id:"fruits",n:"Fruits",s:"fruit",ic:"🍎"},
+  {id:"cafe",n:"Cafés",s:"café",ic:"☕"},
+  {id:"fleurs",n:"Fleurs",s:"fleur",ic:"🌷"}
+];
+const $=id=>document.getElementById(id);
+let item=null,S=null,busy=false,tick=null;
+const TEST=/[?&]exp\b/.test(location.search);
+$("exp").hidden=!TEST;
+$("o-dur").value=CONFIG.DUREE_S;$("o-travel").value=CONFIG.TRAJET_MS;$("o-cues").checked=CONFIG.REPERES;
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$("pseudo").value=LS.get("reserv_pseudo")||"";
+const cleanPseudo=()=>$("pseudo").value.trim().replace(/\s+/g,"_").replace(/[^\p{L}\p{N}_-]/gu,"").slice(0,30);
+function canGo(){$("b-choice").disabled=!(item&&cleanPseudo())}
+$("pseudo").addEventListener("input",canGo);
+
+/* ---------- écrans ---------- */
+const box=$("items");
+ITEMS.forEach(it=>{
+  const b=document.createElement("button");
+  b.className="item";b.id="it-"+it.id;b.setAttribute("aria-pressed","false");
+  b.innerHTML=`<span class="ic">${it.ic}</span><span>${it.n}</span>`;
+  b.onclick=()=>{item=it;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed",x===b));canGo()};
+  box.appendChild(b);
+});
+$("b-choice").onclick=()=>{
+  if(!item||!cleanPseudo())return;
+  LS.set("reserv_pseudo",cleanPseudo());
+  document.querySelectorAll(".itemname").forEach(e=>e.textContent=item.n.toLowerCase());
+  const d=+$("o-dur").value;$("dur-txt").textContent=d%60===0?`${d/60} minute${d>60?"s":""}`:`${d} secondes`;
+  show("s-instr");
+};
+function show(id){["s-choice","s-instr","s-game","s-end"].forEach(s=>$(s).hidden=s!==id)}
+
+/* ---------- géométrie de l'arène ---------- */
+const R_ARENA=24, R_LOC=9, EYE=1.7, PITCH=-0.06;
+const LOC_DEG=[90,210,330];                       // emplacements équidistants du centre
+const LOC=LOC_DEG.map(a=>{const r=a*Math.PI/180;return {x:R_LOC*Math.cos(r),z:R_LOC*Math.sin(r)}});
+// côté gauche/droite calculé depuis chaque emplacement, regard vers le centre
+const LEFT=[],RIGHT=[];
+LOC.forEach((p,i)=>{
+  const fx=-p.x,fz=-p.z, rx=-fz, rz=fx;            // vecteur droite = avant × haut
+  [0,1,2].filter(j=>j!==i).forEach(j=>{
+    const d=(LOC[j].x-p.x)*rx+(LOC[j].z-p.z)*rz;
+    if(d>0)RIGHT[i]=j;else LEFT[i]=j;
+  });
+});
+const yawTo=(a,b)=>Math.atan2(-(b.x-a.x),-(b.z-a.z));
+const C0={x:0,z:0};
+
+/* ---------- scène 3D ---------- */
+let renderer,scene,camera,cues,sun,flames=[],anim=null,cam={x:0,z:0,yaw:0},built=false;
+function tex(w,h,draw,rx,ry){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.encoding=THREE.sRGBEncoding;return t}
+function noise(g,w,h,base,amp,n){g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){const v=(Math.random()-.5)*amp;g.fillStyle=v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}}
+function blocks(g,w,h,base,bw,bh){noise(g,w,h,base,.12,4000);g.strokeStyle="rgba(60,45,30,.35)";g.lineWidth=2;
+  for(let y=0;y<h;y+=bh){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();const off=(y/bh)%2?bw/2:0;
+    for(let x=off;x<w;x+=bw){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+bh);g.stroke()}}}
+const M=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));
+
+function build(){
+  const host=$("view");
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  host.insertBefore(renderer.domElement,host.firstChild);
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0xb9cfe0);
+  scene.fog=new THREE.Fog(0xb9cfe0,60,140);
+  camera=new THREE.PerspectiveCamera(58.7,16/9,0.1,400);   // ≈ 90° de champ horizontal en 16:9
+  camera.rotation.order="YXZ";
+
+  scene.add(new THREE.HemisphereLight(0xe6eef5,0xa8865a,0.75));
+  sun=new THREE.DirectionalLight(0xfff0d4,0.95);
+  sun.position.set(28,40,-14);sun.castShadow=true;
+  Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:120});
+  sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+
+  // sable
+  const sand=new THREE.Mesh(new THREE.CircleGeometry(R_ARENA,96),M(0xffffff,{map:tex(512,512,(g,w,h)=>noise(g,w,h,"#d8be8c",.22,30000),10,10)}));
+  sand.rotation.x=-Math.PI/2;sand.receiveShadow=true;scene.add(sand);
+
+  // mur du podium
+  const podium=new THREE.Mesh(new THREE.CylinderGeometry(R_ARENA,R_ARENA,4,128,1,true),
+    M(0xffffff,{map:tex(512,128,(g,w,h)=>blocks(g,w,h,"#c9b597",64,32),24,1),side:THREE.BackSide}));
+  podium.position.y=2;podium.receiveShadow=true;scene.add(podium);
+  const cope=new THREE.Mesh(new THREE.TorusGeometry(R_ARENA,0.18,6,128),M(0xb9a27f));cope.rotation.x=Math.PI/2;cope.position.y=4;scene.add(cope);
+
+  // gradins (profil en escalier)
+  const pts=[new THREE.Vector2(R_ARENA,4)];let r=R_ARENA,y=4;
+  for(let i=0;i<14;i++){r+=1.15;pts.push(new THREE.Vector2(r,y));y+=0.7;pts.push(new THREE.Vector2(r,y))}
+  const seats=new THREE.Mesh(new THREE.LatheGeometry(pts,128),
+    M(0xffffff,{map:tex(256,256,(g,w,h)=>noise(g,w,h,"#cdbb9e",.25,12000),20,6),side:THREE.DoubleSide}));
+  seats.receiveShadow=true;scene.add(seats);
+  // façade à arcades en haut
+  const RF=r,YF=y;
+  const facade=new THREE.Mesh(new THREE.CylinderGeometry(RF,RF,9,128,1,true),
+    M(0xffffff,{side:THREE.BackSide,map:tex(512,256,(g,w,h)=>{blocks(g,w,h,"#c4ad8b",64,32);
+      g.fillStyle="#6b5a46";for(let i=0;i<4;i++){const x=i*128+34,aw=60;g.beginPath();g.moveTo(x,h);g.lineTo(x,110);g.arc(x+aw/2,110,aw/2,Math.PI,0);g.lineTo(x+aw,h);g.fill()}
+      g.fillStyle="rgba(80,60,40,.5)";g.fillRect(0,48,w,8)},16,1)}));
+  facade.position.y=YF+4.5;scene.add(facade);
+
+  // petits autels identiques, placés juste derrière le point où l'on se tient :
+  // en arrivant on est devant l'autel, dos à lui, face au centre, et on ne le voit donc pas
+  const altarStone=M(0xd9d0c1),altarDark=M(0xb8ad9a),pave=M(0xb5a78f);
+  const BEHIND=1.3;
+  LOC.forEach(p=>{
+    const g=new THREE.Group();
+    const slab=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.06,2.6),pave);slab.position.set(0,0.03,0.7);g.add(slab);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.2,0.8),altarDark);base.position.y=0.1;g.add(base);
+    const shaft=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.7,0.55),altarStone);shaft.position.y=0.55;g.add(shaft);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.14,0.75),altarDark);top.position.y=0.97;g.add(top);
+    for(const x of[-0.38,0.38]){const v=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.75,14),altarStone);v.rotation.x=Math.PI/2;v.position.set(x,1.1,0);g.add(v)}
+    const fr=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.35,0.02),altarDark);fr.position.set(0,0.55,0.285);g.add(fr);
+    g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+    const k=(R_LOC+BEHIND)/R_LOC;
+    g.position.set(p.x*k,0,p.z*k);g.lookAt(0,0,0);scene.add(g);
+  });
+
+  // repères distaux, chacun à l'opposé d'un emplacement (visible au centre du champ depuis celui-ci)
+  cues=new THREE.Group();scene.add(cues);
+  const place=(obj,deg,rad,yy)=>{const a=deg*Math.PI/180;obj.position.set(rad*Math.cos(a),yy,rad*Math.sin(a));obj.lookAt(0,yy,0);cues.add(obj)};
+  // 1. tribune impériale (pulvinar)
+  {const g=new THREE.Group(),marble=M(0xeee7dc),red=M(0x9b2a1e);
+    const plat=new THREE.Mesh(new THREE.BoxGeometry(9,0.6,3.5),marble);plat.position.set(0,0,1.2);g.add(plat);
+    for(const x of[-4,-1.4,1.4,4]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,4,14),marble);c.position.set(x,2.2,0.0);g.add(c)}
+    const ent=new THREE.Mesh(new THREE.BoxGeometry(9.4,0.7,3.8),marble);ent.position.set(0,4.4,1.2);g.add(ent);
+    const roof=new THREE.Mesh(new THREE.CylinderGeometry(0.01,2.2,9.6,3,1),red);roof.rotation.z=Math.PI/2;roof.position.set(0,5.4,1.2);roof.scale.set(1,1,0.9);g.add(roof);
+    const drape=new THREE.Mesh(new THREE.BoxGeometry(8,1.6,0.08),red);drape.position.set(0,-0.6,-0.6);g.add(drape);
+    place(g,270,R_ARENA+1.6,4.3);}
+  // 2. grande porte
+  {const g=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x2a211a}),fr=M(0xa6916f);
+    const sh=new THREE.Shape();sh.moveTo(-2.2,0);sh.lineTo(-2.2,3.4);sh.absarc(0,3.4,2.2,Math.PI,0,true);sh.lineTo(2.2,0);sh.lineTo(-2.2,0);
+    const hole=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),dark);hole.position.z=0.02;g.add(hole);
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(2.45,0.3,8,24,Math.PI),fr);arch.position.set(0,3.4,0.15);g.add(arch);
+    for(const x of[-2.45,2.45]){const p=new THREE.Mesh(new THREE.BoxGeometry(0.6,3.4,0.5),fr);p.position.set(x,1.7,0.15);g.add(p)}
+    for(const x of[-4,4]){const b=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.05,3),M(0x7d2318));b.position.set(x,2.6,0.1);b.rotation.x=Math.PI/2;g.add(b)}
+    place(g,30,R_ARENA-0.05,0);}
+  // 3. colonne surmontée d'une statue dorée
+  {const g=new THREE.Group(),marble=M(0xe9e2d6),gold=M(0xc9a13b,{emissive:0x2a1a00});
+    const ped=new THREE.Mesh(new THREE.BoxGeometry(2,1.2,2),marble);ped.position.y=0.6;g.add(ped);
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,9,24),marble);col.position.y=5.7;g.add(col);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.5,1.6),marble);cap.position.y=10.4;g.add(cap);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.5,2,12),gold);body.position.y=11.7;g.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(0.32,16,12),gold);head.position.y=13;g.add(head);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,1.4,8),gold);arm.position.set(0.55,12.6,0);arm.rotation.z=-0.6;g.add(arm);
+    const spear=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,4,6),gold);spear.position.set(-0.6,12.2,0);g.add(spear);
+    g.traverse(m=>{if(m.isMesh)m.castShadow=true});
+    place(g,150,R_ARENA-1.6,0);}
+
+  window.addEventListener("resize",resize);resize();
+  built=true;requestAnimationFrame(loop);
+}
+function resize(){if(!renderer)return;const w=$("view").clientWidth,h=Math.round(w*9/16);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+function setCues(){if(!built)return;cues.visible=$("o-cues").checked;sun.castShadow=$("o-cues").checked}
+
+function angLerp(a,b,t){let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+d*t}
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function poseAt(i){cam.x=LOC[i].x;cam.z=LOC[i].z;cam.yaw=yawTo(LOC[i],C0)}
+function loop(now){
+  if(anim){
+    const t=Math.min(1,(now-anim.t0)/anim.dur),a=LOC[anim.from],b=LOC[anim.to];
+    const y1=yawTo(a,C0),y2=yawTo(a,b),y3=yawTo(b,C0);
+    if(t<.25){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,y2,ease(t/.25))}
+    else if(t<.75){const u=ease((t-.25)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=y2}
+    else{cam.x=b.x;cam.z=b.z;cam.yaw=angLerp(y2,y3,ease((t-.75)/.25))}
+    if(t>=1){const cb=anim.cb;anim=null;cb()}
+  }
+  camera.position.set(cam.x,EYE,cam.z);camera.rotation.set(PITCH,cam.yaw,0);
+  if(!$("s-game").hidden)renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- logique de la tâche ---------- */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+$("b-start").onclick=start;
+function start(){
+  const roles=shuffle(["D","L","R"]);
+  S={roles,pos:Math.floor(Math.random()*3),counter:0,score:0,log:[],pid:cleanPseudo(),sess:"__T__",date:Date.now(),
+     dur:(+$("o-dur").value||120)*1000,travel:Math.max(0,+$("o-travel").value||0),ended:false};
+  const pL=roles.indexOf("L"),pR=roles.indexOf("R");
+  const dirLRD=LEFT[pL]===pR?"gauche (←)":"droite (→)";
+  $("mapping").textContent=`Emplacements → rôles : ${roles.map((r,i)=>"P"+i+"="+r).join("  ")} · Départ : P${S.pos} · L→R→D = tourner toujours à ${dirLRD}`;
+  $("score").textContent="0";$("results").hidden=true;
+  show("s-game");
+  if(!built)build();else resize();
+  setCues();poseAt(S.pos);busy=false;$("view").classList.remove("busy");$("view").focus();
+  S.t0=performance.now();updDebug();
+  clearInterval(tick);tick=setInterval(()=>{
+    const left=Math.max(0,S.dur-(performance.now()-S.t0)),s=Math.ceil(left/1000);
+    $("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+    if(left<=0&&!busy)end();
+  },200);
+}
+function updDebug(){const d=$("debug");d.hidden=!$("o-debug").checked;
+  if(S)d.textContent=`État : P${S.pos} (${S.roles[S.pos]}) · compteur = ${S.counter} · gauche → ${S.roles[LEFT[S.pos]]}, droite → ${S.roles[RIGHT[S.pos]]}`}
+$("o-debug").onchange=updDebug;$("o-cues").onchange=setCues;
+
+function go(side){
+  if(!S||S.ended||busy)return;
+  if(performance.now()-S.t0>=S.dur){end();return}
+  busy=true;$("view").classList.add("busy");
+  const from=S.pos,to=side==="G"?LEFT[from]:RIGHT[from],tChoice=performance.now()-S.t0;
+  const arrive=()=>{
+    const role=S.roles[to];let rew=0;const cAvant=S.counter;
+    if(role==="D")rew=1;
+    else if(role==="L")S.counter++;
+    else if(role==="R"&&S.counter>0){rew=1;S.counter--}
+    S.pos=to;S.score+=rew;poseAt(to);
+    S.log.push({tChoice,tArr:performance.now()-S.t0,side,from,to,role,rew,cAvant,cApres:S.counter});
+    $("score").textContent=S.score;updDebug();
+    const o=$("outcome");o.innerHTML=rew?`<span class="ic">${item.ic}</span><span class="plus">+1</span>`:"";
+    setTimeout(()=>{o.innerHTML="";busy=false;$("view").classList.remove("busy");if(performance.now()-S.t0>=S.dur)end()},rew?650:450);
+  };
+  if(S.travel>0)anim={from,to,t0:performance.now(),dur:S.travel,cb:arrive};else arrive();
+}
+$("view").addEventListener("click",e=>{const r=$("view").getBoundingClientRect();go(e.clientX-r.left<r.width/2?"G":"D")});
+document.addEventListener("keydown",e=>{
+  if($("s-game").hidden)return;
+  if(e.key==="ArrowLeft"){e.preventDefault();go("G")}
+  if(e.key==="ArrowRight"){e.preventDefault();go("D")}
+});
+
+function end(){
+  if(S.ended)return;S.ended=true;clearInterval(tick);
+  $("end-title").textContent=`Vous avez récolté ${S.score} ${S.score>1?item.n.toLowerCase():item.s}.`;
+  show("s-end");analyse();
+}
+$("b-restart").onclick=()=>{item=null;S=null;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed","false"));canGo();$("mapping").textContent="";$("debug").textContent="";
+  $("send-status").textContent="";$("b-resend").hidden=true;show("s-choice")};
+
+/* ---------- export : même format que les fichiers souris ---------- */
+const CODE={D:0,L:1,R:2},NAME=["Det","Load","Res"];
+const COLS=["Fichier","Participant","Tentative","NbChoix","NbRew","proba0","proba1","proba2","gamble0","gamble1","gamble2","right","circle","repet",
+  "success","ret","seq_point","seq_uturn","seq_stim",
+  "load","zero","traj_reward","consécutif","laborieuse","accumulatrice","direct","causalrl","proba_empty","proba_charged","delta_Det",
+  "circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness"];
+const VCOLS=["participant","tentative","fichier","visite","lieu","lieu_nom","autel","lieu_precedent","cote","t_choix_s","t_arrivee_s",
+  "duree_trajet_s","temps_sur_place_s","recompense","compteur_avant","compteur_apres","uturn","item","reperes"];
+const pyList=a=>"["+a.map(x=>Number.isNaN(x)?"nan":String(x)).join(", ")+"]";
+const num=x=>(x===null||x===undefined||Number.isNaN(x))?"":String(x);
+const q=v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const csvLine=a=>a.map(q).join(",");
+const pad=(x,k=2)=>String(x).padStart(k,"0");
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+let current=null;
+
+/* Portage exact de Analyse_comportement_RESERVOIR (métriques "evo") et du script des métriques "any",
+   cas limites compris (valeurs 0 quand une liste est vide, comptages re.findall non chevauchants). */
+const pyNum=x=>Number.isNaN(x)?"nan":String(x);
+const cntPat=(str,pat)=>(str.match(new RegExp(pat,"g"))||[]).length;   // = len(re.findall(pat, str))
+const countOf=(a,v)=>a.filter(x=>x===v).length;
+function m_gambles(sp){const G=[[],[],[]];for(let i=0;i<sp.length-1;i++)G[sp[i]].push(sp[i+1]);
+  return [G[0].length?countOf(G[0],1)/G[0].length:0,G[1].length?countOf(G[1],2)/G[1].length:0,G[2].length?countOf(G[2],0)/G[2].length:0]}
+function m_distrib(sp){const n=sp.length;return n?[0,1,2].map(k=>countOf(sp,k)/n):[0,0,0]}
+function m_retour(sp){const ll=sp.length;if(ll===0||ll-2===0)return 0;let r=0;for(let i=0;i<ll-2;i++)if(sp[i]===sp[i+2])r++;return ll-2>0?r/(ll-2):0}
+function m_empty(sp,st){let zero=0,moy=0;const traj=[];
+  for(let i=0;i<sp.length-2;i++){if(sp[i]===2&&st[i]===0){let c=1;zero++;let stop=i+1;
+    while(st[stop]!==1&&sp[stop]!==2&&stop<sp.length-1){c++;stop++}if(c<3)moy++;traj.push(c)}}
+  const ta=traj.length?traj.reduce((a,b)=>a+b,0)/traj.length:0,c2=countOf(sp,2);
+  return c2===0?[0,zero,ta]:[zero/c2,zero,ta]}
+function m_perso(str,n){if(n===0)return [0,0,0,0];
+  return [(cntPat(str,"02")+cntPat(str,"20"))/n,(cntPat(str,"01")+cntPat(str,"10"))/n,(cntPat(str,"21")+cntPat(str,"12"))/n,cntPat(str,"12")/(n/2)]}
+function m_circu(str,n){if(n===0)return 0;let c=0;for(const p of["012","021","102","120","201","210"])c+=cntPat(str,p);return c===0?0:c/(n-2)}
+function m_consecutif(str,sp){const b=countOf(sp,1);return b===0?0:cntPat(str,"12")/b}
+function m_accumulation(sp,st){const n=sp.length,l1=[];
+  for(let i=0;i<n;i++){if(sp[i]===1){let acc=1,stop=i;while(sp[stop]!==2&&stop<n-1){stop++;if(sp[stop]===1)acc++}l1.push(acc)}}
+  if(!l1.length)return [0,0,0];
+  const moyA=l1.reduce((a,b)=>a+b,0)/l1.length,maxA=Math.max(...l1),l2=[];
+  for(let i=9;i<n;i++){if(sp[i]===2&&st[i]===0){let a=0,stop=i+1;while(stop<n-2&&sp[stop]!==2){stop++;if(sp[stop]===1)a++}l2.push(a)}}
+  return [maxA,moyA,l2.length?l2.reduce((a,b)=>a+b,0)/l2.length:0]}
+function m_delta(sp){let c=0;const cnt=sp.map(loc=>{if(loc===1)c++;if(loc===2&&c>0)c--;return c});
+  const E=[],C=[];for(let i=0;i<sp.length-1;i++)if(sp[i]===0)(cnt[i]>0?C:E).push(sp[i+1]===1?1:0);
+  if(!E.length&&!C.length)return [NaN,NaN,NaN];
+  let pe=E.length?mean(E):NaN,pc=C.length?mean(C):NaN;
+  if(Number.isNaN(pc))pe=0;            // reproduit le script d'origine (voir remarque)
+  if(Number.isNaN(pc))pc=0;
+  return [pe,pc,pe-pc]}
+function m_repet(str,n){if(n===0)return 0;let m3=0,m2=0;
+  for(const a of[0,1,2])for(const b of[0,1,2]){m2=Math.max(m2,cntPat(str,""+a+b));for(const c of[0,1,2])m3=Math.max(m3,cntPat(str,""+a+b+c))}
+  return m3>=m2?m3/(n/3):m2/(n/2)}
+function m_tauxSucc(sp,st,k){const B=countOf(sp,k);if(B===0)return 0;let r=0;sp.forEach((x,i)=>{if(x===k&&st[i]===1)r++});return r/B}
+
+function summarise(){
+  const L=S.log,n=L.length,sp=L.map(v=>CODE[v.role]),st=L.map(v=>v.rew),str=sp.join("");
+  const nbRew=st.reduce((a,b)=>a+b,0);
+  const P=m_distrib(sp),G=m_gambles(sp);
+  const right=G[0]*P[0]+G[1]*P[1]+G[2]*P[2]-0.5;
+  const repet=Math.max(G[0],1-G[0])*P[0]+Math.max(G[1],1-G[1])*P[1]+Math.max(G[2],1-G[2])*P[2]-0.5;
+  const ut=[NaN];for(let i=1;i<n-1;i++)ut.push(sp[i-1]===sp[i+1]?1:0);ut.push(NaN);
+  const [zero,loadCol,trajRew]=m_empty(sp,st);
+  const [lab,accu,dir,causal]=m_perso(str,n);
+  const [pe,pc,dl]=m_delta(sp);
+  const [maxA,moyA,accSec]=m_accumulation(sp,st);
+  const d=new Date(S.date);
+  const fichier=`${S.pid}_reserv_${S.sess}_${pad(d.getDate())}${pad(d.getMonth()+1)}${d.getFullYear()}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const row={Fichier:fichier,Participant:S.pid,Tentative:"__TN__",NbChoix:n,NbRew:nbRew,proba0:P[0],proba1:P[1],proba2:P[2],gamble0:G[0],gamble1:G[1],gamble2:G[2],
+    right,circle:Math.abs(right),repet,success:n?nbRew/n:0,ret:m_retour(sp),
+    seq_point:pyList(sp),seq_uturn:pyList(ut),seq_stim:pyList(st),
+    load:loadCol,zero,traj_reward:trajRew,"consécutif":m_consecutif(str,sp),laborieuse:lab,accumulatrice:accu,direct:dir,causalrl:causal,
+    proba_empty:pe,proba_charged:pc,delta_Det:dl,circularity:m_circu(str,n),"Max accumulation":maxA,"Moy accumulation":moyA,
+    "Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=>st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n)};
+  const rowStr=COLS.map(c=>typeof row[c]==="string"?row[c]:pyNum(row[c]));
+  const visits=L.map((v,j)=>[S.pid,"__TN__",fichier,j+1,CODE[v.role],NAME[CODE[v.role]],v.to,j?CODE[L[j-1].role]:"",v.side,
+    (v.tChoice/1000).toFixed(3),(v.tArr/1000).toFixed(3),(S.travel/1000).toFixed(3),j<n-1?((L[j+1].tChoice-v.tArr)/1000).toFixed(3):"",
+    v.rew,v.cAvant,v.cApres,Number.isNaN(ut[j])?"":ut[j],item.id,$("o-cues").checked?1:0]);
+  return {fichier,rowStr,visits,sp,st};
+}
+const sumCSV=rows=>[","+COLS.join(",")].concat(rows.map((r,i)=>i+","+csvLine(r))).join("\n")+"\n";
+const visCSV=rows=>[VCOLS.join(",")].concat(rows.map(csvLine)).join("\n")+"\n";
+
+function analyse(){
+  current=summarise();
+  const L=S.log,n=L.length,seq=L.map(v=>v.role);
+  const cnt=r=>seq.filter(x=>x===r).length;
+  const Rv=L.filter(v=>v.role==="R"),Rmiss=Rv.filter(v=>!v.rew).length;
+  const tri={};for(let i=0;i+2<n;i++){const k=seq[i]+seq[i+1]+seq[i+2];tri[k]=(tri[k]||0)+1}
+  const triN=Math.max(1,n-2),triS=Object.entries(tri).sort((a,b)=>b[1]-a[1]);
+  const pct=(a,b)=>b?Math.round(100*a/b)+" %":"—";
+  const r=Object.fromEntries(COLS.map((c,i)=>[c,current.rowStr[i]]));
+  const f3=x=>x===""?"—":(+x).toFixed(3);
+  const st=[[S.score,"récompenses"],[n,"visites"],[pct(S.score,n),"success (optimum 67 %)"],
+    [`${cnt("D")} / ${cnt("L")} / ${cnt("R")}`,"visites 0 / 1 / 2"],[pct(Rmiss,Rv.length),"visites Res non récompensées"],
+    [f3(r.right),"right"],[f3(r.repet),"repet"],[f3(r.ret),"ret (demi-tours)"]];
+  $("stats").innerHTML=st.map(([v,k])=>`<div class="stat"><span class="v">${v}</span><span class="k">${k}</span></div>`).join("");
+  const nm={D:"0",L:"1",R:"2"};
+  $("trip").innerHTML="<tr><th>Triplet</th><th>n</th><th>%</th></tr>"+triS.map(([k,v])=>`<tr><td>${k.split("").map(c=>nm[c]).join("→")}</td><td>${v}</td><td>${Math.round(100*v/triN)}</td></tr>`).join("");
+  $("csv").value=sumCSV([current.rowStr]);
+  $("csv2").value=visCSV(current.visits);
+  $("results").hidden=false;if(TEST)$("exp").open=true;
+  sendData();
+}
+let payload=null;
+function sendData(){
+  payload={pseudo:S.pid,test:TEST,summaryHeader:COLS,summaryRow:current.rowStr,
+    visitHeader:VCOLS,visitRows:current.visits.map(r=>r.map(String))};
+  post();
+}
+async function post(){
+  const st=$("send-status");$("b-resend").hidden=true;
+  if(!/^https:\/\//.test(CONFIG.ENDPOINT)){st.textContent="Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.";return}
+  st.textContent="Envoi des résultats…";
+  try{
+    await fetch(CONFIG.ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,
+      headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
+    st.textContent="Résultats enregistrés.";
+  }catch(e){
+    st.textContent="L'envoi a échoué. Vérifiez votre connexion puis cliquez sur « Renvoyer les résultats ».";
+    $("b-resend").hidden=false;
+  }
+}
+$("b-resend").onclick=post;
+})();
+</script>
 </body>
 </html>
