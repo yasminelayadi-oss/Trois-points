@@ -94,8 +94,8 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
     <span class="eyebrow">Étape 2 sur 2</span>
     <h1>Consignes</h1>
     <div class="instr">
-      <p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt">2 minutes</strong>.</p>
-      <p>Vous êtes dans une arène. Trois petits autels identiques sont disposés autour de son centre. Lorsque vous vous tenez devant l'un d'eux, vous voyez les deux autres en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
+      <p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt">5 minutes</strong>.</p>
+      <p>Vous êtes dans une arène. Trois petits autels identiques, chacun posé sur une plateforme ronde en pierre, sont disposés autour de son centre. Vous commencez la partie debout devant l'un d'eux, choisi au hasard, dos à l'autel. Depuis là, vous voyez les deux autres autels en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
       <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
       <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>
     </div>
@@ -105,7 +105,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
   <section class="game" id="s-game" hidden>
     <div class="hud">
       <span><span class="big" id="score">0</span> <span class="itemname"></span></span>
-      <span class="big" id="timer">2:00</span>
+      <span class="big" id="timer">5:00</span>
     </div>
     <div id="view" tabindex="0" aria-label="Vue de l'arène. Cliquez sur un autel pour vous y rendre.">
       <div class="outcome" id="outcome"></div>
@@ -155,8 +155,8 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
 /* =====================  CONFIGURATION  ===================== */
 const CONFIG={
   ENDPOINT:"https://script.google.com/macros/s/AKfycbx5U1wiyi0XiZiBAko8BW0LCfFIpg7hQ_4Ufk9CA05KhuOqxRh3GTXQ0BV9ST_-zOuV/exec",   // URL de l'application Web Google Apps Script (finit par /exec)
-  DUREE_S:120,         // durée d'une partie, en secondes
-  TRAJET_MS:1500,      // durée d'un déplacement entre deux autels
+  DUREE_S:300,         // durée d'une partie, en secondes
+  TRAJET_MS:2000,      // durée d'un déplacement entre deux autels
   REPERES:true         // tribune, porte et colonne visibles
 };
 /* =========================================================== */
@@ -198,7 +198,7 @@ $("b-choice").onclick=()=>{
 function show(id){["s-choice","s-instr","s-game","s-end"].forEach(s=>$(s).hidden=s!==id)}
 
 /* ---------- géométrie de l'arène ---------- */
-const R_ARENA=24, R_LOC=9, EYE=1.7, PITCH=-0.06;
+const R_ARENA=24, R_LOC=9, EYE=1.7, PITCH=-0.06, PITCH_ALT=-0.42, BEHIND=2.2;   // BEHIND : distance entre le point d'arrêt et l'autel
 const LOC_DEG=[90,210,330];                       // emplacements équidistants du centre
 const LOC=LOC_DEG.map(a=>{const r=a*Math.PI/180;return {x:R_LOC*Math.cos(r),z:R_LOC*Math.sin(r)}});
 // côté gauche/droite calculé depuis chaque emplacement, regard vers le centre
@@ -211,10 +211,11 @@ LOC.forEach((p,i)=>{
   });
 });
 const yawTo=(a,b)=>Math.atan2(-(b.x-a.x),-(b.z-a.z));
+const ALTP=LOC.map(p=>{const k=(R_LOC+BEHIND)/R_LOC;return {x:p.x*k,z:p.z*k}});   // position des autels
 const C0={x:0,z:0};
 
 /* ---------- scène 3D ---------- */
-let renderer,scene,camera,cues,sun,flames=[],hits=[],ray=null,anim=null,cam={x:0,z:0,yaw:0},built=false;
+let renderer,scene,camera,cues,sun,flames=[],hits=[],ray=null,anim=null,cam={x:0,z:0,yaw:0,pitch:PITCH},built=false;
 function tex(w,h,draw,rx,ry){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.encoding=THREE.sRGBEncoding;return t}
 function noise(g,w,h,base,amp,n){g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){const v=(Math.random()-.5)*amp;g.fillStyle=v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}}
@@ -268,12 +269,11 @@ function build(){
 
   // petits autels identiques, placés juste derrière le point où l'on se tient :
   // en arrivant on est devant l'autel, dos à lui, face au centre, et on ne le voit donc pas
-  const altarStone=M(0xd9d0c1),altarDark=M(0xb8ad9a),pave=M(0xb5a78f);
-  const BEHIND=1.3;
+  const altarStone=M(0xd9d0c1),altarDark=M(0xb8ad9a),pave=M(0x9c8f78);
+  const platMat=M(0xffffff,{map:tex(256,256,(g,w,h)=>blocks(g,w,h,"#c8bca6",64,64),3,3)});
   const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
   LOC.forEach((p,i)=>{
     const g=new THREE.Group();
-    const slab=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.06,2.6),pave);slab.position.set(0,0.03,0.7);g.add(slab);
     const base=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.2,0.8),altarDark);base.position.y=0.1;g.add(base);
     const shaft=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.7,0.55),altarStone);shaft.position.y=0.55;g.add(shaft);
     const top=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.14,0.75),altarDark);top.position.y=0.97;g.add(top);
@@ -281,7 +281,10 @@ function build(){
     const fr=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.35,0.02),altarDark);fr.position.set(0,0.55,0.285);g.add(fr);
     g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
     const k=(R_LOC+BEHIND)/R_LOC;
-    g.position.set(p.x*k,0,p.z*k);g.lookAt(0,0,0);scene.add(g);
+    g.position.set(p.x*k,0.08,p.z*k);g.lookAt(0,0.08,0);scene.add(g);
+    // plateforme ronde centrée sur l'endroit où l'on se tient : on la voit sous ses pieds à chaque arrêt
+    const disc=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.35,0.08,64),platMat);disc.position.set(p.x,0.04,p.z);disc.receiveShadow=true;scene.add(disc);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(4.3,0.07,6,64),pave);rim.rotation.x=Math.PI/2;rim.position.set(p.x,0.08,p.z);scene.add(rim);
     // zone de clic invisible, plus large que l'autel pour être facile à viser
     const hit=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,3.2,16),hitMat);
     hit.position.set(p.x*k,1.6,p.z*k);hit.userData.loc=i;scene.add(hit);hits.push(hit);
@@ -326,17 +329,24 @@ function setCues(){if(!built)return;cues.visible=$("o-cues").checked;sun.castSha
 
 function angLerp(a,b,t){let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+d*t}
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-function poseAt(i){cam.x=LOC[i].x;cam.z=LOC[i].z;cam.yaw=yawTo(LOC[i],C0)}
+function poseAt(i){cam.x=LOC[i].x;cam.z=LOC[i].z;cam.yaw=yawTo(LOC[i],C0);cam.pitch=PITCH}
+const lerp=(a,b,t)=>a+(b-a)*t;
 function loop(now){
   if(anim){
-    const t=Math.min(1,(now-anim.t0)/anim.dur),a=LOC[anim.from],b=LOC[anim.to];
-    const y1=yawTo(a,C0),y2=yawTo(a,b),y3=yawTo(b,C0);
-    if(t<.25){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,y2,ease(t/.25))}
-    else if(t<.75){const u=ease((t-.25)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=y2}
-    else{cam.x=b.x;cam.z=b.z;cam.yaw=angLerp(y2,y3,ease((t-.75)/.25))}
+    const t=Math.min(1,(now-anim.t0)/anim.dur),b=LOC[anim.to],al=ALTP[anim.to];
+    const yIn=yawTo(b,C0),yAlt=yawTo(b,al);
+    if(anim.intro){                       // départ : face à son autel, puis demi-tour vers le centre
+      cam.x=b.x;cam.z=b.z;const u=t<.45?0:ease((t-.45)/.55);cam.yaw=angLerp(yAlt,yIn,u);cam.pitch=lerp(PITCH_ALT,PITCH,u);
+    }else{                                // on marche vers l'autel en le regardant, arrêt, demi-tour
+      const a=LOC[anim.from],y1=yawTo(a,C0);
+      if(t<.2){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,yawTo(a,al),ease(t/.2));cam.pitch=PITCH}
+      else if(t<.7){const u=ease((t-.2)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=yawTo(cam,al);cam.pitch=lerp(PITCH,PITCH_ALT,u*u)}
+      else if(t<.8){cam.x=b.x;cam.z=b.z;cam.yaw=yAlt;cam.pitch=PITCH_ALT}
+      else{const v=ease((t-.8)/.2);cam.x=b.x;cam.z=b.z;cam.yaw=angLerp(yAlt,yIn,v);cam.pitch=lerp(PITCH_ALT,PITCH,v)}
+    }
     if(t>=1){const cb=anim.cb;anim=null;cb()}
   }
-  camera.position.set(cam.x,EYE,cam.z);camera.rotation.set(PITCH,cam.yaw,0);
+  camera.position.set(cam.x,EYE+0.08,cam.z);camera.rotation.set(cam.pitch,cam.yaw,0);
   if(!$("s-game").hidden)renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
@@ -346,7 +356,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 $("b-start").onclick=start;
 function start(){
   const roles=shuffle(["D","L","R"]);
-  S={roles,pos:Math.floor(Math.random()*3),counter:0,score:0,log:[],pid:cleanPseudo(),sess:"__T__",date:Date.now(),
+  S={roles,pos:Math.floor(Math.random()*3),t0:Infinity,counter:0,score:0,log:[],pid:cleanPseudo(),sess:"__T__",date:Date.now(),
      dur:(+$("o-dur").value||120)*1000,travel:Math.max(0,+$("o-travel").value||0),ended:false};
   const pL=roles.indexOf("L"),pR=roles.indexOf("R");
   const dirLRD=LEFT[pL]===pR?"gauche (←)":"droite (→)";
@@ -354,8 +364,13 @@ function start(){
   $("score").textContent="0";$("results").hidden=true;
   show("s-game");
   if(!built)build();else resize();
-  setCues();poseAt(S.pos);busy=false;$("view").classList.remove("busy");$("view").focus();
-  S.t0=performance.now();updDebug();
+  setCues();poseAt(S.pos);busy=true;$("view").classList.add("busy");$("view").focus();
+  const fmt=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+  $("timer").textContent=fmt(S.dur);clearInterval(tick);
+  anim={intro:true,to:S.pos,t0:performance.now(),dur:1600,cb:()=>{
+    busy=false;$("view").classList.remove("busy");S.t0=performance.now();updDebug();runClock()}};
+}
+function runClock(){
   clearInterval(tick);tick=setInterval(()=>{
     const left=Math.max(0,S.dur-(performance.now()-S.t0)),s=Math.ceil(left/1000);
     $("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
@@ -420,7 +435,8 @@ const CODE={D:0,L:1,R:2},NAME=["Det","Load","Res"];
 const COLS=["Fichier","Participant","Tentative","NbChoix","NbRew","proba0","proba1","proba2","gamble0","gamble1","gamble2","right","circle","repet",
   "success","ret","seq_point","seq_uturn","seq_stim",
   "load","zero","traj_reward","consécutif","laborieuse","accumulatrice","direct","causalrl","proba_empty","proba_charged","delta_Det",
-  "circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness"];
+  "circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness",
+  "alpha_Clo","alpha_Sw","alpha_Alt","alpha_DLDR","strategie","dist_strategies","strategie_3archetypes"];
 const VCOLS=["participant","tentative","fichier","visite","lieu","lieu_nom","autel","lieu_precedent","cote","t_choix_s","t_arrivee_s",
   "duree_trajet_s","temps_sur_place_s","recompense","compteur_avant","compteur_apres","uturn","item","reperes"];
 const pyList=a=>"["+a.map(x=>Number.isNaN(x)?"nan":String(x)).join(", ")+"]";
@@ -467,6 +483,42 @@ function m_repet(str,n){if(n===0)return 0;let m3=0,m2=0;
   return m3>=m2?m3/(n/3):m2/(n/2)}
 function m_tauxSucc(sp,st,k){const B=countOf(sp,k);if(B===0)return 0;let r=0;sp.forEach((x,i)=>{if(x===k&&st[i]===1)r++});return r/B}
 
+/* Archétypes de Layadi et al. (parameters(ab) du package R archetypes) et stratégie pure DLDR.
+   Descripteurs, dans l'ordre : P(Load)=proba1, P(Load|Det)=gamble0, P(Res|Load)=gamble1, P(Det|Res)=gamble2, demi-tours=ret. */
+const ARCH={
+  Clo:[0.29392628,0.8132684,0.99504136,0.9627400,0.1583710],
+  Sw:[0.06206283,0.1252639,0.68447715,0.9955597,0.8333329],
+  Alt:[0.25296721,0.1253022,0.08537251,0.4265651,0.3208974],
+  DLDR:[0.25,0.5,0,1,0.5]          // séquence Det→Load→Det→Res répétée (taux de récompense 0,75)
+};
+// coefficients : moindres carrés sous contrainte (alpha >= 0, somme = 1), sans standardisation, comme dans l'article.
+// Résolution exacte en testant chaque face du simplexe.
+function simplexLS(x,names){
+  const V=names.map(k=>ARCH[k]),n=V.length,dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+  const resid=al=>{const r=x.map((v,i)=>v-al.reduce((s,a,j)=>s+a*V[j][i],0));return Math.sqrt(dot(r,r))};
+  let best=null,bestR=Infinity;
+  for(let mask=1;mask<(1<<n);mask++){
+    const idx=[...Array(n).keys()].filter(i=>mask>>i&1),m=idx.length,last=V[idx[m-1]];
+    let c=[];
+    if(m>1){
+      const D=idx.slice(0,-1).map(i=>V[i].map((v,k)=>v-last[k])),w=x.map((v,k)=>v-last[k]);
+      const A=D.map(di=>D.map(dj=>dot(di,dj))),bb=D.map(di=>dot(di,w));
+      for(let i=0;i<m-1;i++){let piv=i;for(let r=i+1;r<m-1;r++)if(Math.abs(A[r][i])>Math.abs(A[piv][i]))piv=r;
+        [A[i],A[piv]]=[A[piv],A[i]];[bb[i],bb[piv]]=[bb[piv],bb[i]];
+        if(Math.abs(A[i][i])<1e-12){c=null;break}
+        for(let r=0;r<m-1;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let k=i;k<m-1;k++)A[r][k]-=f*A[i][k];bb[r]-=f*bb[i]}}
+      if(!c)continue;
+      c=bb.map((v,i)=>v/A[i][i]);
+    }
+    const al=Array(n).fill(0);let sum=0;
+    idx.slice(0,-1).forEach((i,j)=>{al[i]=c[j];sum+=c[j]});al[idx[m-1]]=1-sum;
+    if(al.some(v=>v<-1e-9))continue;
+    const r=resid(al);if(r<bestR){bestR=r;best=al.map(v=>Math.max(0,v))}
+  }
+  const k=best.indexOf(Math.max(...best));
+  return {alpha:best,strategie:names[k],dist:bestR};
+}
+
 function summarise(){
   const L=S.log,n=L.length,sp=L.map(v=>CODE[v.role]),st=L.map(v=>v.rew),str=sp.join("");
   const nbRew=st.reduce((a,b)=>a+b,0);
@@ -478,6 +530,7 @@ function summarise(){
   const [lab,accu,dir,causal]=m_perso(str,n);
   const [pe,pc,dl]=m_delta(sp);
   const [maxA,moyA,accSec]=m_accumulation(sp,st);
+  const desc=[P[1],G[0],G[1],G[2],m_retour(sp)],arch=simplexLS(desc,["Clo","Sw","Alt","DLDR"]),arch3=simplexLS(desc,["Clo","Sw","Alt"]);
   const d=new Date(S.date);
   const fichier=`${S.pid}_reserv_${S.sess}_${pad(d.getDate())}${pad(d.getMonth()+1)}${d.getFullYear()}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   const row={Fichier:fichier,Participant:S.pid,Tentative:"__TN__",NbChoix:n,NbRew:nbRew,proba0:P[0],proba1:P[1],proba2:P[2],gamble0:G[0],gamble1:G[1],gamble2:G[2],
@@ -485,7 +538,8 @@ function summarise(){
     seq_point:pyList(sp),seq_uturn:pyList(ut),seq_stim:pyList(st),
     load:loadCol,zero,traj_reward:trajRew,"consécutif":m_consecutif(str,sp),laborieuse:lab,accumulatrice:accu,direct:dir,causalrl:causal,
     proba_empty:pe,proba_charged:pc,delta_Det:dl,circularity:m_circu(str,n),"Max accumulation":maxA,"Moy accumulation":moyA,
-    "Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=>st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n)};
+    "Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=>st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n),
+    alpha_Clo:arch.alpha[0],alpha_Sw:arch.alpha[1],alpha_Alt:arch.alpha[2],alpha_DLDR:arch.alpha[3],strategie:arch.strategie,dist_strategies:arch.dist,strategie_3archetypes:arch3.strategie};
   const rowStr=COLS.map(c=>typeof row[c]==="string"?row[c]:pyNum(row[c]));
   const visits=L.map((v,j)=>[S.pid,"__TN__",fichier,j+1,CODE[v.role],NAME[CODE[v.role]],v.to,j?CODE[L[j-1].role]:"",v.side,
     (v.tChoice/1000).toFixed(3),(v.tArr/1000).toFixed(3),(S.travel/1000).toFixed(3),j<n-1?((L[j+1].tChoice-v.tArr)/1000).toFixed(3):"",
@@ -507,7 +561,8 @@ function analyse(){
   const f3=x=>x===""?"—":(+x).toFixed(3);
   const st=[[S.score,"récompenses"],[n,"visites"],[pct(S.score,n),"success (optimum 67 %)"],
     [`${cnt("D")} / ${cnt("L")} / ${cnt("R")}`,"visites 0 / 1 / 2"],[pct(Rmiss,Rv.length),"visites Res non récompensées"],
-    [f3(r.right),"right"],[f3(r.repet),"repet"],[f3(r.ret),"ret (demi-tours)"]];
+    [f3(r.right),"right"],[f3(r.repet),"repet"],[f3(r.ret),"ret (demi-tours)"],
+    [r.strategie,"stratégie la plus proche"],[f3(r.dist_strategies),"distance aux stratégies"],[r.strategie_3archetypes,"archétype (3 de l’article)"]];
   $("stats").innerHTML=st.map(([v,k])=>`<div class="stat"><span class="v">${v}</span><span class="k">${k}</span></div>`).join("");
   const nm={D:"0",L:"1",R:"2"};
   $("trip").innerHTML="<tr><th>Triplet</th><th>n</th><th>%</th></tr>"+triS.map(([k,v])=>`<tr><td>${k.split("").map(c=>nm[c]).join("→")}</td><td>${v}</td><td>${Math.round(100*v/triN)}</td></tr>`).join("");
