@@ -28,6 +28,8 @@ html,body{background:var(--bg);color:var(--fg);margin:0}
 .field small{color:var(--muted)}
 .langs{display:flex;gap:12px;flex-wrap:wrap}
 .langs .btn{min-width:160px}
+.strat{font-family:var(--f-display);font-size:1.3rem;font-weight:600;color:var(--accent);text-wrap:balance}
+.strat:empty{display:none}
 .status{font-family:var(--f-mono);font-size:.9rem;color:var(--muted)}
 body{font-family:var(--f-body);font-size:16px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
 .wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
@@ -126,6 +128,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
   <section class="panel" id="s-end" hidden>
     <span class="eyebrow" data-i18n="finished"></span>
     <h1 id="end-title"></h1>
+    <p class="strat" id="end-strat"></p>
     <p data-i18n="thanks"></p>
     <p class="status" id="send-status"></p>
     <div class="row">
@@ -182,6 +185,8 @@ fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",st
       <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>`,
   start:"Commencer",viewAria:"Vue de l'arène. Cliquez sur un autel pour vous y rendre.",keys:"Cliquez sur l'autel où vous voulez aller.",
   finished:"Terminé",thanks:"Merci pour votre participation.",resend:"Renvoyer les résultats",again:"Rejouer",
+  strat:g=>`Tu fais partie des ${g}. Viens le 15 décembre pour le comprendre !`,
+  stratNone:"Pas assez de déplacements pour savoir de quelle stratégie tu es le plus proche.",
   minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} secondes`,
   end:(n,it)=>`Vous avez récolté ${n} ${n>1?it.n.fr.toLowerCase():it.s.fr}.`,
   noUrl:"Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.",
@@ -196,6 +201,8 @@ en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Contin
       <p>The rules that decide when you receive an item are not given to you. It is up to you to discover them as you play.</p>`,
   start:"Start",viewAria:"View of the arena. Click an altar to go to it.",keys:"Click the altar you want to go to.",
   finished:"Finished",thanks:"Thank you for taking part.",resend:"Resend results",again:"Play again",
+  strat:g=>`You are part of the ${g} group. Come on 15 December to understand why!`,
+  stratNone:"Not enough moves to tell which strategy you are closest to.",
   minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} seconds`,
   end:(n,it)=>`You collected ${n} ${n===1?it.s.en:it.n.en.toLowerCase()}.`,
   noUrl:"Results are not being saved: the script address has not been set in the file yet.",
@@ -383,6 +390,7 @@ function build(){
 function resize(){if(!renderer)return;const w=$("view").clientWidth,h=Math.round(w*9/16);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 function setCues(){if(!built)return;cues.visible=$("o-cues").checked;sun.castShadow=$("o-cues").checked}
 
+const wrap=d=>{while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
 function angLerp(a,b,t){let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return a+d*t}
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 function poseAt(i){cam.x=LOC[i].x;cam.z=LOC[i].z;cam.yaw=yawTo(LOC[i],C0);cam.pitch=PITCH}
@@ -392,13 +400,13 @@ function loop(now){
     const t=Math.min(1,(now-anim.t0)/anim.dur),b=LOC[anim.to],al=ALTP[anim.to];
     const yIn=yawTo(b,C0),yAlt=yawTo(b,al);
     if(anim.intro){                       // départ : face à son autel, puis demi-tour vers le centre
-      cam.x=b.x;cam.z=b.z;const u=t<.45?0:ease((t-.45)/.55);cam.yaw=angLerp(yAlt,yIn,u);cam.pitch=lerp(PITCH_ALT,PITCH,u);
+      cam.x=b.x;cam.z=b.z;const u=t<.45?0:ease((t-.45)/.55);cam.yaw=yAlt+Math.PI*u;cam.pitch=lerp(PITCH_ALT,PITCH,u);
     }else{                                // on marche vers l'autel en le regardant, arrêt, demi-tour
-      const a=LOC[anim.from],y1=yawTo(a,C0);
+      const a=LOC[anim.from],y1=yawTo(a,C0),dir=wrap(yawTo(a,al)-y1)>=0?1:-1;   // +1 = on a tourné à gauche
       if(t<.2){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,yawTo(a,al),ease(t/.2));cam.pitch=PITCH}
       else if(t<.7){const u=ease((t-.2)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=yawTo(cam,al);cam.pitch=lerp(PITCH,PITCH_ALT,u*u)}
       else if(t<.8){cam.x=b.x;cam.z=b.z;cam.yaw=yAlt;cam.pitch=PITCH_ALT}
-      else{const v=ease((t-.8)/.2);cam.x=b.x;cam.z=b.z;cam.yaw=angLerp(yAlt,yIn,v);cam.pitch=lerp(PITCH_ALT,PITCH,v)}
+      else{const v=ease((t-.8)/.2);cam.x=b.x;cam.z=b.z;cam.yaw=yAlt+dir*Math.PI*v;cam.pitch=lerp(PITCH_ALT,PITCH,v)}
     }
     if(t>=1){const cb=anim.cb;anim=null;cb()}
   }
@@ -484,7 +492,7 @@ function end(){
   show("s-end");analyse();
 }
 $("b-restart").onclick=()=>{item=null;S=null;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed","false"));canGo();$("mapping").textContent="";$("debug").textContent="";
-  $("send-status").textContent="";$("b-resend").hidden=true;show("s-choice")};
+  $("send-status").textContent="";$("end-strat").textContent="";$("b-resend").hidden=true;show("s-choice")};
 
 /* ---------- export : même format que les fichiers souris ---------- */
 const CODE={D:0,L:1,R:2},NAME=["Det","Load","Res"];
@@ -492,7 +500,7 @@ const COLS=["Fichier","Participant","Tentative","NbChoix","NbRew","proba0","prob
   "success","ret","seq_point","seq_uturn","seq_stim",
   "load","zero","traj_reward","consécutif","laborieuse","accumulatrice","direct","causalrl","proba_empty","proba_charged","delta_Det",
   "circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness",
-  "alpha_Clo","alpha_Sw","alpha_Alt","alpha_DLDR","strategie","dist_strategies","strategie_3archetypes","langue"];
+  "d_Clo","d_Sw","d_Alt","d_DLDR","d_Anticlockwise","strategie","dist_strategie","strategie_3archetypes","langue"];
 const VCOLS=["participant","tentative","fichier","visite","lieu","lieu_nom","autel","lieu_precedent","cote","t_choix_s","t_arrivee_s",
   "duree_trajet_s","temps_sur_place_s","recompense","compteur_avant","compteur_apres","uturn","item","reperes"];
 const pyList=a=>"["+a.map(x=>Number.isNaN(x)?"nan":String(x)).join(", ")+"]";
@@ -545,7 +553,8 @@ const ARCH={
   Clo:[0.29392628,0.8132684,0.99504136,0.9627400,0.1583710],
   Sw:[0.06206283,0.1252639,0.68447715,0.9955597,0.8333329],
   Alt:[0.25296721,0.1253022,0.08537251,0.4265651,0.3208974],
-  DLDR:[0.25,0.5,0,1,0.5]          // séquence Det→Load→Det→Res répétée (taux de récompense 0,75)
+  DLDR:[0.25,0.5,0,1,0.5],         // séquence Det→Load→Det→Res répétée (taux de récompense 0,75)
+  Anti:[1/3,0,0,0,0]               // séquence Det→Res→Load répétée : cycle LRD en sens inverse (taux 0,67)
 };
 // coefficients : moindres carrés sous contrainte (alpha >= 0, somme = 1), sans standardisation, comme dans l'article.
 // Résolution exacte en testant chaque face du simplexe.
@@ -586,7 +595,11 @@ function summarise(){
   const [lab,accu,dir,causal]=m_perso(str,n);
   const [pe,pc,dl]=m_delta(sp);
   const [maxA,moyA,accSec]=m_accumulation(sp,st);
-  const desc=[P[1],G[0],G[1],G[2],m_retour(sp)],arch=simplexLS(desc,["Clo","Sw","Alt","DLDR"]),arch3=simplexLS(desc,["Clo","Sw","Alt"]);
+  const desc=[P[1],G[0],G[1],G[2],m_retour(sp)],arch3=simplexLS(desc,["Clo","Sw","Alt"]);
+  // stratégie annoncée : profil le plus proche en distance euclidienne (règle de la Fig. 4B pour le modèle).
+  // Les 5 profils ne se prêtent pas à une décomposition en mélange : Alt ≈ 0,56 Anti + 0,26 DLDR + 0,18 Sw.
+  const PROF=["Clo","Sw","Alt","DLDR","Anti"],dists=PROF.map(k=>Math.hypot(...desc.map((v,i)=>v-ARCH[k][i])));
+  const kmin=dists.indexOf(Math.min(...dists));
   const d=new Date(S.date);
   const fichier=`${S.pid}_reserv_${S.sess}_${pad(d.getDate())}${pad(d.getMonth()+1)}${d.getFullYear()}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   const row={Fichier:fichier,Participant:S.pid,Tentative:"__TN__",NbChoix:n,NbRew:nbRew,proba0:P[0],proba1:P[1],proba2:P[2],gamble0:G[0],gamble1:G[1],gamble2:G[2],
@@ -595,7 +608,7 @@ function summarise(){
     load:loadCol,zero,traj_reward:trajRew,"consécutif":m_consecutif(str,sp),laborieuse:lab,accumulatrice:accu,direct:dir,causalrl:causal,
     proba_empty:pe,proba_charged:pc,delta_Det:dl,circularity:m_circu(str,n),"Max accumulation":maxA,"Moy accumulation":moyA,
     "Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=>st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n),
-    alpha_Clo:arch.alpha[0],alpha_Sw:arch.alpha[1],alpha_Alt:arch.alpha[2],alpha_DLDR:arch.alpha[3],strategie:arch.strategie,dist_strategies:arch.dist,strategie_3archetypes:arch3.strategie,langue:LANG};
+    d_Clo:dists[0],d_Sw:dists[1],d_Alt:dists[2],d_DLDR:dists[3],d_Anticlockwise:dists[4],strategie:PROF[kmin],dist_strategie:dists[kmin],strategie_3archetypes:arch3.strategie,langue:LANG};
   const rowStr=COLS.map(c=>typeof row[c]==="string"?row[c]:pyNum(row[c]));
   const visits=L.map((v,j)=>[S.pid,"__TN__",fichier,j+1,CODE[v.role],NAME[CODE[v.role]],v.to,j?CODE[L[j-1].role]:"",v.side,
     (v.tChoice/1000).toFixed(3),(v.tArr/1000).toFixed(3),(S.travel/1000).toFixed(3),j<n-1?((L[j+1].tChoice-v.tArr)/1000).toFixed(3):"",
@@ -607,6 +620,9 @@ const visCSV=rows=>[VCOLS.join(",")].concat(rows.map(csvLine)).join("\n")+"\n";
 
 function analyse(){
   current=summarise();
+  // stratégie la plus proche, annoncée au participant (noms identiques dans les deux langues)
+  const GROUPS={Clo:"Clockwise",Sw:"Switcher",Alt:"Alternative",DLDR:"Genius",Anti:"Anticlockwise"};
+  $("end-strat").textContent=S.log.length>=10?t("strat")(GROUPS[current.rowStr[COLS.indexOf("strategie")]]):t("stratNone");
   const L=S.log,n=L.length,seq=L.map(v=>v.role);
   const cnt=r=>seq.filter(x=>x===r).length;
   const Rv=L.filter(v=>v.role==="R"),Rmiss=Rv.filter(v=>!v.rew).length;
@@ -618,7 +634,7 @@ function analyse(){
   const st=[[S.score,"récompenses"],[n,"visites"],[pct(S.score,n),"success (optimum 67 %)"],
     [`${cnt("D")} / ${cnt("L")} / ${cnt("R")}`,"visites 0 / 1 / 2"],[pct(Rmiss,Rv.length),"visites Res non récompensées"],
     [f3(r.right),"right"],[f3(r.repet),"repet"],[f3(r.ret),"ret (demi-tours)"],
-    [r.strategie,"stratégie la plus proche"],[f3(r.dist_strategies),"distance aux stratégies"],[r.strategie_3archetypes,"archétype (3 de l’article)"]];
+    [r.strategie,"stratégie la plus proche"],[f3(r.dist_strategie),"distance à ce profil"],[r.strategie_3archetypes,"archétype (3 de l’article)"]];
   $("stats").innerHTML=st.map(([v,k])=>`<div class="stat"><span class="v">${v}</span><span class="k">${k}</span></div>`).join("");
   const nm={D:"0",L:"1",R:"2"};
   $("trip").innerHTML="<tr><th>Triplet</th><th>n</th><th>%</th></tr>"+triS.map(([k,v])=>`<tr><td>${k.split("").map(c=>nm[c]).join("→")}</td><td>${v}</td><td>${Math.round(100*v/triN)}</td></tr>`).join("");
