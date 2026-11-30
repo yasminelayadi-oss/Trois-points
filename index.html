@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Le jeu des autels</title>
+<title>Le jeu des autels · The Altar Game</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: une colonne centrée ; écran de jeu = vue 3D subjective dans une arène, bandeau d'état au-dessus, panneau expérimentateur repliable en dessous */
@@ -26,6 +26,8 @@ html,body{background:var(--bg);color:var(--fg);margin:0}
 .field{display:flex;flex-direction:column;gap:6px;max-width:340px}
 .field input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
 .field small{color:var(--muted)}
+.langs{display:flex;gap:12px;flex-wrap:wrap}
+.langs .btn{min-width:160px}
 .status{font-family:var(--f-mono);font-size:.9rem;color:var(--muted)}
 body{font-family:var(--f-body);font-size:16px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
 .wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
@@ -79,27 +81,35 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
 <body>
 <div class="wrap">
 
-  <section class="panel" id="s-choice">
-    <span class="eyebrow">Étape 1 sur 2</span>
-    <h1>Choisissez l'item que vous préférez</h1>
+  <section class="panel" id="s-lang">
+    <h1>Langue · Language</h1>
+    <div class="langs">
+      <button class="btn" id="b-fr" lang="fr">Français</button>
+      <button class="btn" id="b-en" lang="en">English</button>
+    </div>
+  </section>
+
+  <section class="panel" id="s-welcome" hidden>
+    <h1 data-i18n="welcome"></h1>
+    <button class="btn" id="b-welcome" data-i18n="continue"></button>
+  </section>
+
+  <section class="panel" id="s-choice" hidden>
+    <span class="eyebrow" data-i18n="step1"></span>
+    <h1 data-i18n="choose"></h1>
     <div class="items" id="items"></div>
-    <label class="field" for="pseudo">Votre pseudo
-      <input id="pseudo" type="text" maxlength="30" autocomplete="nickname" placeholder="ex. lucie_92">
-      <small>Utilisez le même pseudo à chaque partie.</small>
+    <label class="field" for="pseudo"><span data-i18n="nick"></span>
+      <input id="pseudo" type="text" maxlength="30" autocomplete="nickname">
+      <small data-i18n="nickhelp"></small>
     </label>
-    <button class="btn" id="b-choice" disabled>Valider</button>
+    <button class="btn" id="b-choice" disabled data-i18n="continue"></button>
   </section>
 
   <section class="panel" id="s-instr" hidden>
-    <span class="eyebrow">Étape 2 sur 2</span>
-    <h1>Consignes</h1>
-    <div class="instr">
-      <p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt">5 minutes</strong>.</p>
-      <p>Vous êtes dans une arène. Trois petits autels identiques, chacun posé sur une plateforme ronde en pierre, sont disposés autour de son centre. Vous commencez la partie debout devant l'un d'eux, choisi au hasard, dos à l'autel. Depuis là, vous voyez les deux autres autels en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
-      <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
-      <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>
-    </div>
-    <button class="btn" id="b-start">Commencer</button>
+    <span class="eyebrow" data-i18n="step2"></span>
+    <h1 data-i18n="instrTitle"></h1>
+    <div class="instr" data-i18n="instr"></div>
+    <button class="btn" id="b-start" data-i18n="start"></button>
   </section>
 
   <section class="game" id="s-game" hidden>
@@ -107,20 +117,20 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
       <span><span class="big" id="score">0</span> <span class="itemname"></span></span>
       <span class="big" id="timer">5:00</span>
     </div>
-    <div id="view" tabindex="0" aria-label="Vue de l'arène. Cliquez sur un autel pour vous y rendre.">
+    <div id="view" tabindex="0" data-i18n-aria="viewAria">
       <div class="outcome" id="outcome"></div>
     </div>
-    <p class="keys">Cliquez sur l'autel où vous voulez aller.</p>
+    <p class="keys" data-i18n="keys"></p>
   </section>
 
   <section class="panel" id="s-end" hidden>
-    <span class="eyebrow">Terminé</span>
+    <span class="eyebrow" data-i18n="finished"></span>
     <h1 id="end-title"></h1>
-    <p>Merci pour votre participation.</p>
+    <p data-i18n="thanks"></p>
     <p class="status" id="send-status"></p>
     <div class="row">
-      <button class="btn ghost" id="b-resend" hidden>Renvoyer les résultats</button>
-      <button class="btn ghost" id="b-restart">Rejouer</button>
+      <button class="btn ghost" id="b-resend" hidden data-i18n="resend"></button>
+      <button class="btn ghost" id="b-restart" data-i18n="again"></button>
     </div>
   </section>
 
@@ -160,13 +170,46 @@ const CONFIG={
   REPERES:true         // tribune, porte et colonne visibles
 };
 /* =========================================================== */
+let LANG="fr";
+/* Textes affichés, en français et en anglais */
+const TXT={
+fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",step1:"Étape 1 sur 2",step2:"Étape 2 sur 2",
+  choose:"Choisissez l'item que vous préférez",nick:"Votre pseudo",nickhelp:"Utilisez le même pseudo à chaque partie.",placeholder:"ex. lucie_92",
+  instrTitle:"Consignes",
+  instr:`<p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt"></strong>.</p>
+      <p>Vous êtes dans une arène. Trois petits autels identiques, chacun posé sur une plateforme ronde en pierre, sont disposés autour de son centre. Vous commencez la partie debout devant l'un d'eux, choisi au hasard, dos à l'autel. Depuis là, vous voyez les deux autres autels en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
+      <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
+      <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>`,
+  start:"Commencer",viewAria:"Vue de l'arène. Cliquez sur un autel pour vous y rendre.",keys:"Cliquez sur l'autel où vous voulez aller.",
+  finished:"Terminé",thanks:"Merci pour votre participation.",resend:"Renvoyer les résultats",again:"Rejouer",
+  minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} secondes`,
+  end:(n,it)=>`Vous avez récolté ${n} ${n>1?it.n.fr.toLowerCase():it.s.fr}.`,
+  noUrl:"Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.",
+  sending:"Envoi des résultats…",sent:"Résultats enregistrés.",
+  failed:"L'envoi a échoué. Vérifiez votre connexion puis cliquez sur « Renvoyer les résultats »."},
+en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Continue",step1:"Step 1 of 2",step2:"Step 2 of 2",
+  choose:"Choose the item you like best",nick:"Your nickname",nickhelp:"Use the same nickname every time you play.",placeholder:"e.g. lucy_92",
+  instrTitle:"Instructions",
+  instr:`<p>Your goal: collect as many <strong class="itemname"></strong> as you can in <strong id="dur-txt"></strong>.</p>
+      <p>You are in an arena. Three small identical altars, each standing on a round stone platform, are placed around its centre. You start the game standing in front of one of them, chosen at random, with your back to the altar. From there, you can see the other two altars ahead of you. To go to an altar, click on it (or tap it on a touchscreen).</p>
+      <p>When you arrive at an altar, you may receive an item, or nothing.</p>
+      <p>The rules that decide when you receive an item are not given to you. It is up to you to discover them as you play.</p>`,
+  start:"Start",viewAria:"View of the arena. Click an altar to go to it.",keys:"Click the altar you want to go to.",
+  finished:"Finished",thanks:"Thank you for taking part.",resend:"Resend results",again:"Play again",
+  minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} seconds`,
+  end:(n,it)=>`You collected ${n} ${n===1?it.s.en:it.n.en.toLowerCase()}.`,
+  noUrl:"Results are not being saved: the script address has not been set in the file yet.",
+  sending:"Sending results…",sent:"Results saved.",
+  failed:"Sending failed. Check your connection, then click “Resend results”."}
+};
+const t=k=>TXT[LANG][k];
 const ITEMS=[
-  {id:"chocolat",n:"Tablettes de chocolat",s:"tablette de chocolat",ic:"🍫"},
-  {id:"bonbons",n:"Bonbons",s:"bonbon",ic:"🍬"},
-  {id:"livres",n:"Livres",s:"livre",ic:"📚"},
-  {id:"fruits",n:"Fruits",s:"fruit",ic:"🍎"},
-  {id:"cafe",n:"Cafés",s:"café",ic:"☕"},
-  {id:"fleurs",n:"Fleurs",s:"fleur",ic:"🌷"}
+  {id:"chocolat",n:{fr:"Tablettes de chocolat",en:"Chocolate bars"},s:{fr:"tablette de chocolat",en:"chocolate bar"},ic:"🍫"},
+  {id:"bonbons",n:{fr:"Bonbons",en:"Sweets"},s:{fr:"bonbon",en:"sweet"},ic:"🍬"},
+  {id:"livres",n:{fr:"Livres",en:"Books"},s:{fr:"livre",en:"book"},ic:"📚"},
+  {id:"fruits",n:{fr:"Fruits",en:"Pieces of fruit"},s:{fr:"fruit",en:"piece of fruit"},ic:"🍎"},
+  {id:"cafe",n:{fr:"Cafés",en:"Coffees"},s:{fr:"café",en:"coffee"},ic:"☕"},
+  {id:"fleurs",n:{fr:"Fleurs",en:"Flowers"},s:{fr:"fleur",en:"flower"},ic:"🌷"}
 ];
 const $=id=>document.getElementById(id);
 let item=null,S=null,busy=false,tick=null;
@@ -184,18 +227,31 @@ const box=$("items");
 ITEMS.forEach(it=>{
   const b=document.createElement("button");
   b.className="item";b.id="it-"+it.id;b.setAttribute("aria-pressed","false");
-  b.innerHTML=`<span class="ic">${it.ic}</span><span>${it.n}</span>`;
+  b.innerHTML=`<span class="ic">${it.ic}</span><span class="nm"></span>`;
   b.onclick=()=>{item=it;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed",x===b));canGo()};
   box.appendChild(b);
 });
 $("b-choice").onclick=()=>{
   if(!item||!cleanPseudo())return;
   LS.set("reserv_pseudo",cleanPseudo());
-  document.querySelectorAll(".itemname").forEach(e=>e.textContent=item.n.toLowerCase());
-  const d=+$("o-dur").value;$("dur-txt").textContent=d%60===0?`${d/60} minute${d>60?"s":""}`:`${d} secondes`;
+  document.querySelectorAll(".itemname").forEach(e=>e.textContent=item.n[LANG].toLowerCase());
+  const d=+$("o-dur").value;$("dur-txt").textContent=d%60===0?t("minutes")(d/60):t("seconds")(d);
   show("s-instr");
 };
-function show(id){["s-choice","s-instr","s-game","s-end"].forEach(s=>$(s).hidden=s!==id)}
+function show(id){["s-lang","s-welcome","s-choice","s-instr","s-game","s-end"].forEach(s=>$(s).hidden=s!==id)}
+
+/* ---------- langue ---------- */
+function applyLang(l){
+  LANG=l;document.documentElement.lang=l;
+  document.title=l==="fr"?"Le jeu des autels":"The Altar Game";
+  document.querySelectorAll("[data-i18n]").forEach(e=>{e.innerHTML=t(e.dataset.i18n)});
+  document.querySelectorAll("[data-i18n-aria]").forEach(e=>e.setAttribute("aria-label",t(e.dataset.i18nAria)));
+  $("pseudo").placeholder=t("placeholder");
+  ITEMS.forEach(it=>{$("it-"+it.id).querySelector(".nm").textContent=it.n[l]});
+}
+$("b-fr").onclick=()=>{applyLang("fr");show("s-welcome")};
+$("b-en").onclick=()=>{applyLang("en");show("s-welcome")};
+$("b-welcome").onclick=()=>show("s-choice");
 
 /* ---------- géométrie de l'arène ---------- */
 const R_ARENA=24, R_LOC=9, EYE=1.7, PITCH=-0.06, PITCH_ALT=-0.42, BEHIND=2.2;   // BEHIND : distance entre le point d'arrêt et l'autel
@@ -424,7 +480,7 @@ document.addEventListener("keydown",e=>{
 
 function end(){
   if(S.ended)return;S.ended=true;clearInterval(tick);
-  $("end-title").textContent=`Vous avez récolté ${S.score} ${S.score>1?item.n.toLowerCase():item.s}.`;
+  $("end-title").textContent=t("end")(S.score,item);
   show("s-end");analyse();
 }
 $("b-restart").onclick=()=>{item=null;S=null;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed","false"));canGo();$("mapping").textContent="";$("debug").textContent="";
@@ -436,7 +492,7 @@ const COLS=["Fichier","Participant","Tentative","NbChoix","NbRew","proba0","prob
   "success","ret","seq_point","seq_uturn","seq_stim",
   "load","zero","traj_reward","consécutif","laborieuse","accumulatrice","direct","causalrl","proba_empty","proba_charged","delta_Det",
   "circularity","Max accumulation","Moy accumulation","Accumulation à sec","Reward_acc","Success_point","repetivness",
-  "alpha_Clo","alpha_Sw","alpha_Alt","alpha_DLDR","strategie","dist_strategies","strategie_3archetypes"];
+  "alpha_Clo","alpha_Sw","alpha_Alt","alpha_DLDR","strategie","dist_strategies","strategie_3archetypes","langue"];
 const VCOLS=["participant","tentative","fichier","visite","lieu","lieu_nom","autel","lieu_precedent","cote","t_choix_s","t_arrivee_s",
   "duree_trajet_s","temps_sur_place_s","recompense","compteur_avant","compteur_apres","uturn","item","reperes"];
 const pyList=a=>"["+a.map(x=>Number.isNaN(x)?"nan":String(x)).join(", ")+"]";
@@ -539,7 +595,7 @@ function summarise(){
     load:loadCol,zero,traj_reward:trajRew,"consécutif":m_consecutif(str,sp),laborieuse:lab,accumulatrice:accu,direct:dir,causalrl:causal,
     proba_empty:pe,proba_charged:pc,delta_Det:dl,circularity:m_circu(str,n),"Max accumulation":maxA,"Moy accumulation":moyA,
     "Accumulation à sec":accSec,Reward_acc:pyList(sp.filter((x,i)=>st[i]===1)),Success_point:m_tauxSucc(sp,st,2),repetivness:m_repet(str,n),
-    alpha_Clo:arch.alpha[0],alpha_Sw:arch.alpha[1],alpha_Alt:arch.alpha[2],alpha_DLDR:arch.alpha[3],strategie:arch.strategie,dist_strategies:arch.dist,strategie_3archetypes:arch3.strategie};
+    alpha_Clo:arch.alpha[0],alpha_Sw:arch.alpha[1],alpha_Alt:arch.alpha[2],alpha_DLDR:arch.alpha[3],strategie:arch.strategie,dist_strategies:arch.dist,strategie_3archetypes:arch3.strategie,langue:LANG};
   const rowStr=COLS.map(c=>typeof row[c]==="string"?row[c]:pyNum(row[c]));
   const visits=L.map((v,j)=>[S.pid,"__TN__",fichier,j+1,CODE[v.role],NAME[CODE[v.role]],v.to,j?CODE[L[j-1].role]:"",v.side,
     (v.tChoice/1000).toFixed(3),(v.tArr/1000).toFixed(3),(S.travel/1000).toFixed(3),j<n-1?((L[j+1].tChoice-v.tArr)/1000).toFixed(3):"",
@@ -579,14 +635,14 @@ function sendData(){
 }
 async function post(){
   const st=$("send-status");$("b-resend").hidden=true;
-  if(!/^https:\/\//.test(CONFIG.ENDPOINT)){st.textContent="Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.";return}
-  st.textContent="Envoi des résultats…";
+  if(!/^https:\/\//.test(CONFIG.ENDPOINT)){st.textContent=t("noUrl");return}
+  st.textContent=t("sending");
   try{
     await fetch(CONFIG.ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,
       headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});
-    st.textContent="Résultats enregistrés.";
+    st.textContent=t("sent");
   }catch(e){
-    st.textContent="L'envoi a échoué. Vérifiez votre connexion puis cliquez sur « Renvoyer les résultats ».";
+    st.textContent=t("failed");
     $("b-resend").hidden=false;
   }
 }
