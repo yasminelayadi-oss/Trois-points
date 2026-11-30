@@ -402,11 +402,11 @@ function loop(now){
     if(anim.intro){                       // départ : face à son autel, puis demi-tour vers le centre
       cam.x=b.x;cam.z=b.z;const u=t<.45?0:ease((t-.45)/.55);cam.yaw=yAlt+Math.PI*u;cam.pitch=lerp(PITCH_ALT,PITCH,u);
     }else{                                // on marche vers l'autel en le regardant, arrêt, demi-tour
-      const a=LOC[anim.from],y1=yawTo(a,C0),dir=wrap(yawTo(a,al)-y1)>=0?1:-1;   // +1 = on a tourné à gauche
+      const a=LOC[anim.from],y1=yawTo(a,C0),dir=wrap(yawTo(a,al)-y1)>=0?1:-1;   // +1 = on a pivoté à gauche au départ ; le demi-tour final se fait dans l'autre sens
       if(t<.2){cam.x=a.x;cam.z=a.z;cam.yaw=angLerp(y1,yawTo(a,al),ease(t/.2));cam.pitch=PITCH}
       else if(t<.7){const u=ease((t-.2)/.5);cam.x=a.x+(b.x-a.x)*u;cam.z=a.z+(b.z-a.z)*u;cam.yaw=yawTo(cam,al);cam.pitch=lerp(PITCH,PITCH_ALT,u*u)}
       else if(t<.8){cam.x=b.x;cam.z=b.z;cam.yaw=yAlt;cam.pitch=PITCH_ALT}
-      else{const v=ease((t-.8)/.2);cam.x=b.x;cam.z=b.z;cam.yaw=yAlt+dir*Math.PI*v;cam.pitch=lerp(PITCH_ALT,PITCH,v)}
+      else{const v=ease((t-.8)/.2);cam.x=b.x;cam.z=b.z;cam.yaw=yAlt-dir*Math.PI*v;cam.pitch=lerp(PITCH_ALT,PITCH,v)}
     }
     if(t>=1){const cb=anim.cb;anim=null;cb()}
   }
