@@ -33,6 +33,7 @@ html,body{background:var(--bg);color:var(--fg);margin:0}
 .rate-head span:first-child{font-family:var(--f-mono);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #rate-val{font-family:var(--f-display);font-size:2.4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
 .rate-track{height:22px;border-radius:11px;background:var(--line);overflow:hidden}
+.rate-scale{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:.78rem;color:var(--muted)}
 .rate-fill{height:100%;width:0;border-radius:11px;background:linear-gradient(90deg,var(--reward),var(--accent))}
 .strat{font-family:var(--f-display);font-size:1.3rem;font-weight:600;color:var(--accent);text-wrap:balance}
 .strat:empty{display:none}
@@ -137,6 +138,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
     <div class="rate" role="img" id="rate">
       <div class="rate-head"><span data-i18n="rateLabel"></span><span id="rate-val"></span></div>
       <div class="rate-track"><div class="rate-fill" id="rate-fill"></div></div>
+      <div class="rate-scale"><span id="rate-min"></span><span id="rate-max"></span></div>
     </div>
     <p class="strat" id="end-strat"></p>
     <p data-i18n="thanks"></p>
@@ -194,7 +196,7 @@ fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",st
       <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
       <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>`,
   start:"Commencer",viewAria:"Vue de l'arène. Cliquez sur un autel pour vous y rendre.",keys:"Cliquez sur l'autel où vous voulez aller.",
-  finished:"Terminé",thanks:"Merci pour votre participation.",resend:"Renvoyer les résultats",again:"Rejouer",rateLabel:"Taux de réussite",pct:n=>`${n} %`,
+  finished:"Terminé",thanks:"Merci pour votre participation.",resend:"Renvoyer les résultats",again:"Rejouer",rateLabel:"Taux de réussite",pct:n=>`${n} %`,rateMax:"75 % · meilleur score possible",
   strat:g=>`Tu fais partie des ${g}. Viens le 15 décembre pour le comprendre !`,
   stratNone:"Pas assez de déplacements pour savoir de quelle stratégie tu es le plus proche.",
   moves:n=>`${n} déplacements`,movesLeft:"Déplacements restants :",
@@ -210,7 +212,7 @@ en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Contin
       <p>When you arrive at an altar, you may receive an item, or nothing.</p>
       <p>The rules that decide when you receive an item are not given to you. It is up to you to discover them as you play.</p>`,
   start:"Start",viewAria:"View of the arena. Click an altar to go to it.",keys:"Click the altar you want to go to.",
-  finished:"Finished",thanks:"Thank you for taking part.",resend:"Resend results",again:"Play again",rateLabel:"Success rate",pct:n=>`${n}%`,
+  finished:"Finished",thanks:"Thank you for taking part.",resend:"Resend results",again:"Play again",rateLabel:"Success rate",pct:n=>`${n}%`,rateMax:"75% · best possible score",
   strat:g=>`You are part of the ${g} group. Come on 15 December to understand why!`,
   stratNone:"Not enough moves to tell which strategy you are closest to.",
   moves:n=>`${n} moves`,movesLeft:"Moves left:",
@@ -501,11 +503,14 @@ function end(){
 let rateAnim=0;
 function showRate(p){
   cancelAnimationFrame(rateAnim);
-  $("rate").setAttribute("aria-label",t("rateLabel")+" : "+t("pct")(p));
+  // barre pleine = 75 %, le meilleur taux possible (stratégie Det→Load→Det→Res)
+  const MAX=75;
+  $("rate").setAttribute("aria-label",t("rateLabel")+" : "+t("pct")(p)+" / "+t("pct")(MAX));
+  $("rate-min").textContent=t("pct")(0);$("rate-max").textContent=t("rateMax");
   const still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const D=1800,t0=performance.now()+400,step=now=>{
     const k=still?1:Math.min(1,Math.max(0,(now-t0)/D)),e=1-Math.pow(1-k,3),v=p*e;
-    $("rate-fill").style.width=v+"%";$("rate-val").textContent=t("pct")(Math.round(v));
+    $("rate-fill").style.width=Math.min(100,100*v/MAX)+"%";$("rate-val").textContent=t("pct")(Math.round(v));
     if(k<1)rateAnim=requestAnimationFrame(step)};
   rateAnim=requestAnimationFrame(step);
 }
