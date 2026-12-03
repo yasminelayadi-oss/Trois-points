@@ -123,7 +123,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
   <section class="game" id="s-game" hidden>
     <div class="hud">
       <span><span class="big" id="score">0</span> <span id="score-name"></span></span>
-      <span><span data-i18n="movesLeft"></span> <span class="big" id="timer">80</span></span>
+      <span><span data-i18n="movesLeft"></span> <span class="big" id="timer">60</span></span>
     </div>
     <div id="view" tabindex="0" data-i18n-aria="viewAria">
       <div class="outcome" id="outcome"></div>
@@ -151,7 +151,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
     <summary>Panneau expérimentateur</summary>
     <div class="exp">
       <div class="row">
-        <label>Déplacements <input id="o-dur" type="number" min="5" max="500" value="80"></label>
+        <label>Déplacements <input id="o-dur" type="number" min="5" max="500" value="60"></label>
         <label>Temps de trajet (ms) <input id="o-travel" type="number" min="0" max="5000" value="1500"></label>
       </div>
       <label><input id="o-cues" type="checkbox" checked> Repères distaux visibles (tribune, porte, colonne, ombres)</label>
@@ -178,7 +178,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
 /* =====================  CONFIGURATION  ===================== */
 const CONFIG={
   ENDPOINT:"https://script.google.com/macros/s/AKfycbx5U1wiyi0XiZiBAko8BW0LCfFIpg7hQ_4Ufk9CA05KhuOqxRh3GTXQ0BV9ST_-zOuV/exec",   // URL de l'application Web Google Apps Script (finit par /exec)
-  NB_DEPLACEMENTS:80,  // nombre de déplacements par partie (pas de limite de temps)
+  NB_DEPLACEMENTS:60,  // nombre de déplacements par partie (pas de limite de temps)
   TRAJET_MS:2000,      // durée d'un déplacement entre deux autels
   REPERES:true         // tribune, porte et colonne visibles
 };
