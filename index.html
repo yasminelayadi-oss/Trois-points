@@ -116,8 +116,8 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
 
   <section class="game" id="s-game" hidden>
     <div class="hud">
-      <span><span class="big" id="score">0</span> <span class="itemname"></span></span>
-      <span class="big" id="timer">5:00</span>
+      <span><span class="big" id="score">0</span> <span id="score-name"></span></span>
+      <span><span data-i18n="movesLeft"></span> <span class="big" id="timer">80</span></span>
     </div>
     <div id="view" tabindex="0" data-i18n-aria="viewAria">
       <div class="outcome" id="outcome"></div>
@@ -141,7 +141,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
     <summary>Panneau expérimentateur</summary>
     <div class="exp">
       <div class="row">
-        <label>Durée (s) <input id="o-dur" type="number" min="20" max="900" value="120"></label>
+        <label>Déplacements <input id="o-dur" type="number" min="5" max="500" value="80"></label>
         <label>Temps de trajet (ms) <input id="o-travel" type="number" min="0" max="5000" value="1500"></label>
       </div>
       <label><input id="o-cues" type="checkbox" checked> Repères distaux visibles (tribune, porte, colonne, ombres)</label>
@@ -168,7 +168,7 @@ textarea{width:100%;min-height:140px;font-family:var(--f-mono);font-size:.78rem;
 /* =====================  CONFIGURATION  ===================== */
 const CONFIG={
   ENDPOINT:"https://script.google.com/macros/s/AKfycbx5U1wiyi0XiZiBAko8BW0LCfFIpg7hQ_4Ufk9CA05KhuOqxRh3GTXQ0BV9ST_-zOuV/exec",   // URL de l'application Web Google Apps Script (finit par /exec)
-  DUREE_S:300,         // durée d'une partie, en secondes
+  NB_DEPLACEMENTS:80,  // nombre de déplacements par partie (pas de limite de temps)
   TRAJET_MS:2000,      // durée d'un déplacement entre deux autels
   REPERES:true         // tribune, porte et colonne visibles
 };
@@ -179,7 +179,7 @@ const TXT={
 fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",step1:"Étape 1 sur 2",step2:"Étape 2 sur 2",
   choose:"Choisissez l'item que vous préférez",nick:"Votre pseudo",nickhelp:"Utilisez le même pseudo à chaque partie.",placeholder:"ex. lucie_92",
   instrTitle:"Consignes",
-  instr:`<p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt"></strong>.</p>
+  instr:`<p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt"></strong>. Il n’y a pas de limite de temps : aller vite ne rapporte rien, seuls vos choix comptent. Prenez le temps de réfléchir avant chaque déplacement.</p>
       <p>Vous êtes dans une arène. Trois petits autels identiques, chacun posé sur une plateforme ronde en pierre, sont disposés autour de son centre. Vous commencez la partie debout devant l'un d'eux, choisi au hasard, dos à l'autel. Depuis là, vous voyez les deux autres autels en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
       <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
       <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>`,
@@ -187,15 +187,15 @@ fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",st
   finished:"Terminé",thanks:"Merci pour votre participation.",resend:"Renvoyer les résultats",again:"Rejouer",
   strat:g=>`Tu fais partie des ${g}. Viens le 15 décembre pour le comprendre !`,
   stratNone:"Pas assez de déplacements pour savoir de quelle stratégie tu es le plus proche.",
-  minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} secondes`,
-  end:(n,it)=>`Vous avez récolté ${n} ${n>1?it.n.fr.toLowerCase():it.s.fr}.`,
+  moves:n=>`${n} déplacements`,movesLeft:"Déplacements restants :",
+  end:(n,it,m)=>`Vous avez récolté ${n} ${itemWord(n,it)} en ${m} déplacements (${m?Math.round(100*n/m):0} %).`,
   noUrl:"Les résultats ne sont pas enregistrés : l'adresse du script n'est pas encore renseignée dans le fichier.",
   sending:"Envoi des résultats…",sent:"Résultats enregistrés.",
   failed:"L'envoi a échoué. Vérifiez votre connexion puis cliquez sur « Renvoyer les résultats »."},
 en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Continue",step1:"Step 1 of 2",step2:"Step 2 of 2",
   choose:"Choose the item you like best",nick:"Your nickname",nickhelp:"Use the same nickname every time you play.",placeholder:"e.g. lucy_92",
   instrTitle:"Instructions",
-  instr:`<p>Your goal: collect as many <strong class="itemname"></strong> as you can in <strong id="dur-txt"></strong>.</p>
+  instr:`<p>Your goal: collect as many <strong class="itemname"></strong> as you can in <strong id="dur-txt"></strong>. There is no time limit: going fast earns you nothing, only your choices matter. Take your time before each move.</p>
       <p>You are in an arena. Three small identical altars, each standing on a round stone platform, are placed around its centre. You start the game standing in front of one of them, chosen at random, with your back to the altar. From there, you can see the other two altars ahead of you. To go to an altar, click on it (or tap it on a touchscreen).</p>
       <p>When you arrive at an altar, you may receive an item, or nothing.</p>
       <p>The rules that decide when you receive an item are not given to you. It is up to you to discover them as you play.</p>`,
@@ -203,13 +203,16 @@ en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Contin
   finished:"Finished",thanks:"Thank you for taking part.",resend:"Resend results",again:"Play again",
   strat:g=>`You are part of the ${g} group. Come on 15 December to understand why!`,
   stratNone:"Not enough moves to tell which strategy you are closest to.",
-  minutes:n=>`${n} minute${n>1?"s":""}`,seconds:n=>`${n} seconds`,
-  end:(n,it)=>`You collected ${n} ${n===1?it.s.en:it.n.en.toLowerCase()}.`,
+  moves:n=>`${n} moves`,movesLeft:"Moves left:",
+  end:(n,it,m)=>`You collected ${n} ${itemWord(n,it)} in ${m} moves (${m?Math.round(100*n/m):0}%).`,
   noUrl:"Results are not being saved: the script address has not been set in the file yet.",
   sending:"Sending results…",sent:"Results saved.",
   failed:"Sending failed. Check your connection, then click “Resend results”."}
 };
 const t=k=>TXT[LANG][k];
+// nom de l'item accordé au nombre (français : 0 et 1 au singulier ; anglais : 1 seulement)
+const itemWord=(n,it)=>(LANG==="fr"?n<=1:n===1)?it.s[LANG]:it.n[LANG].toLowerCase();
+const setScore=()=>{$("score").textContent=S.score;$("score-name").textContent=itemWord(S.score,item)};
 const ITEMS=[
   {id:"chocolat",n:{fr:"Tablettes de chocolat",en:"Chocolate bars"},s:{fr:"tablette de chocolat",en:"chocolate bar"},ic:"🍫"},
   {id:"bonbons",n:{fr:"Bonbons",en:"Sweets"},s:{fr:"bonbon",en:"sweet"},ic:"🍬"},
@@ -222,7 +225,7 @@ const $=id=>document.getElementById(id);
 let item=null,S=null,busy=false,tick=null;
 const TEST=/[?&]exp\b/.test(location.search);
 $("exp").hidden=!TEST;
-$("o-dur").value=CONFIG.DUREE_S;$("o-travel").value=CONFIG.TRAJET_MS;$("o-cues").checked=CONFIG.REPERES;
+$("o-dur").value=CONFIG.NB_DEPLACEMENTS;$("o-travel").value=CONFIG.TRAJET_MS;$("o-cues").checked=CONFIG.REPERES;
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 $("pseudo").value=LS.get("reserv_pseudo")||"";
 const cleanPseudo=()=>$("pseudo").value.trim().replace(/\s+/g,"_").replace(/[^\p{L}\p{N}_-]/gu,"").slice(0,30);
@@ -242,7 +245,7 @@ $("b-choice").onclick=()=>{
   if(!item||!cleanPseudo())return;
   LS.set("reserv_pseudo",cleanPseudo());
   document.querySelectorAll(".itemname").forEach(e=>e.textContent=item.n[LANG].toLowerCase());
-  const d=+$("o-dur").value;$("dur-txt").textContent=d%60===0?t("minutes")(d/60):t("seconds")(d);
+  $("dur-txt").textContent=t("moves")(+$("o-dur").value||CONFIG.NB_DEPLACEMENTS);
   show("s-instr");
 };
 function show(id){["s-lang","s-welcome","s-choice","s-instr","s-game","s-end"].forEach(s=>$(s).hidden=s!==id)}
@@ -421,25 +424,17 @@ $("b-start").onclick=start;
 function start(){
   const roles=shuffle(["D","L","R"]);
   S={roles,pos:Math.floor(Math.random()*3),t0:Infinity,counter:0,score:0,log:[],pid:cleanPseudo(),sess:"__T__",date:Date.now(),
-     dur:(+$("o-dur").value||120)*1000,travel:Math.max(0,+$("o-travel").value||0),ended:false};
+     nMoves:Math.max(1,Math.round(+$("o-dur").value||CONFIG.NB_DEPLACEMENTS)),travel:Math.max(0,+$("o-travel").value||0),ended:false};
   const pL=roles.indexOf("L"),pR=roles.indexOf("R");
   const dirLRD=LEFT[pL]===pR?"gauche (←)":"droite (→)";
   $("mapping").textContent=`Emplacements → rôles : ${roles.map((r,i)=>"P"+i+"="+r).join("  ")} · Départ : P${S.pos} · L→R→D = tourner toujours à ${dirLRD}`;
-  $("score").textContent="0";$("results").hidden=true;
+  setScore();$("results").hidden=true;
   show("s-game");
   if(!built)build();else resize();
   setCues();poseAt(S.pos);busy=true;$("view").classList.add("busy");$("view").focus();
-  const fmt=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-  $("timer").textContent=fmt(S.dur);clearInterval(tick);
+  $("timer").textContent=S.nMoves;clearInterval(tick);
   anim={intro:true,to:S.pos,t0:performance.now(),dur:1600,cb:()=>{
-    busy=false;$("view").classList.remove("busy");S.t0=performance.now();updDebug();runClock()}};
-}
-function runClock(){
-  clearInterval(tick);tick=setInterval(()=>{
-    const left=Math.max(0,S.dur-(performance.now()-S.t0)),s=Math.ceil(left/1000);
-    $("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-    if(left<=0&&!busy)end();
-  },200);
+    busy=false;$("view").classList.remove("busy");S.t0=performance.now();updDebug()}};
 }
 function updDebug(){const d=$("debug");d.hidden=!$("o-debug").checked;
   if(S)d.textContent=`État : P${S.pos} (${S.roles[S.pos]}) · compteur = ${S.counter} · gauche → ${S.roles[LEFT[S.pos]]}, droite → ${S.roles[RIGHT[S.pos]]}`}
@@ -447,7 +442,7 @@ $("o-debug").onchange=updDebug;$("o-cues").onchange=setCues;
 
 function go(side){
   if(!S||S.ended||busy)return;
-  if(performance.now()-S.t0>=S.dur){end();return}
+  if(S.log.length>=S.nMoves)return;
   busy=true;$("view").classList.add("busy");$("view").classList.remove("hot");
   const from=S.pos,to=side==="G"?LEFT[from]:RIGHT[from],tChoice=performance.now()-S.t0;
   const arrive=()=>{
@@ -457,9 +452,9 @@ function go(side){
     else if(role==="R"&&S.counter>0){rew=1;S.counter--}
     S.pos=to;S.score+=rew;poseAt(to);
     S.log.push({tChoice,tArr:performance.now()-S.t0,side,from,to,role,rew,cAvant,cApres:S.counter});
-    $("score").textContent=S.score;updDebug();
+    setScore();$("timer").textContent=S.nMoves-S.log.length;updDebug();
     const o=$("outcome");o.innerHTML=rew?`<span class="ic">${item.ic}</span><span class="plus">+1</span>`:"";
-    setTimeout(()=>{o.innerHTML="";busy=false;$("view").classList.remove("busy");if(performance.now()-S.t0>=S.dur)end()},rew?650:450);
+    setTimeout(()=>{o.innerHTML="";busy=false;$("view").classList.remove("busy");if(S.log.length>=S.nMoves)end()},rew?650:450);
   };
   if(S.travel>0)anim={from,to,t0:performance.now(),dur:S.travel,cb:arrive};else arrive();
 }
@@ -488,7 +483,7 @@ document.addEventListener("keydown",e=>{
 
 function end(){
   if(S.ended)return;S.ended=true;clearInterval(tick);
-  $("end-title").textContent=t("end")(S.score,item);
+  $("end-title").textContent=t("end")(S.score,item,S.log.length);
   show("s-end");analyse();
 }
 $("b-restart").onclick=()=>{item=null;S=null;box.querySelectorAll(".item").forEach(x=>x.setAttribute("aria-pressed","false"));canGo();$("mapping").textContent="";$("debug").textContent="";
