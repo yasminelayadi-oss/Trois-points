@@ -191,7 +191,7 @@ const TXT={
 fr:{welcome:"Bonjour, et merci de prendre part au jeu !",continue:"Continuer",step1:"Étape 1 sur 2",step2:"Étape 2 sur 2",
   choose:"Choisissez l'item que vous préférez",nick:"Votre pseudo",nickhelp:"Utilisez le même pseudo à chaque partie.",placeholder:"ex. lucie_92",
   instrTitle:"Consignes",
-  instr:`<p>Votre objectif : récolter le plus possible de <strong class="itemname"></strong> en <strong id="dur-txt"></strong>. Il n’y a pas de limite de temps : aller vite ne rapporte rien, seuls vos choix comptent. Prenez le temps de réfléchir avant chaque déplacement.</p>
+  instr:`<p>Votre objectif : récolter le plus possible <strong class="itemname"></strong> en <strong id="dur-txt"></strong>. Il n’y a pas de limite de temps : aller vite ne rapporte rien, seuls vos choix comptent. Prenez le temps de réfléchir avant chaque déplacement.</p>
       <p>Vous êtes dans une arène. Trois petits autels identiques, chacun posé sur une plateforme ronde en pierre, sont disposés autour de son centre. Vous commencez la partie debout devant l'un d'eux, choisi au hasard, dos à l'autel. Depuis là, vous voyez les deux autres autels en face de vous. Pour vous rendre à un autel, cliquez dessus (ou touchez-le sur un écran tactile).</p>
       <p>En arrivant à un autel, vous pouvez obtenir un item, ou rien.</p>
       <p>Les règles qui déterminent quand vous obtenez un item ne vous sont pas données. À vous de les découvrir en jouant.</p>`,
@@ -223,7 +223,8 @@ en:{welcome:"Hello, and thank you for taking part in the game!",continue:"Contin
 };
 const t=k=>TXT[LANG][k];
 // nom de l'item accordé au nombre (français : 0 et 1 au singulier ; anglais : 1 seulement)
-const itemWord=(n,it)=>(LANG==="fr"?n<=1:n===1)?it.s[LANG]:it.n[LANG].toLowerCase();
+const plural=it=>it.keepCase?it.n[LANG].charAt(0).toLowerCase()+it.n[LANG].slice(1):it.n[LANG].toLowerCase();
+const itemWord=(n,it)=>(LANG==="fr"?n<=1:n===1)?it.s[LANG]:plural(it);
 const setScore=()=>{$("score").textContent=S.score;$("score-name").textContent=itemWord(S.score,item)};
 const ITEMS=[
   {id:"chocolat",n:{fr:"Tablettes de chocolat",en:"Chocolate bars"},s:{fr:"tablette de chocolat",en:"chocolate bar"},ic:"🍫"},
@@ -231,7 +232,13 @@ const ITEMS=[
   {id:"livres",n:{fr:"Livres",en:"Books"},s:{fr:"livre",en:"book"},ic:"📚"},
   {id:"fruits",n:{fr:"Fruits",en:"Pieces of fruit"},s:{fr:"fruit",en:"piece of fruit"},ic:"🍎"},
   {id:"cafe",n:{fr:"Cafés",en:"Coffees"},s:{fr:"café",en:"coffee"},ic:"☕"},
-  {id:"fleurs",n:{fr:"Fleurs",en:"Flowers"},s:{fr:"fleur",en:"flower"},ic:"🌷"}
+  {id:"fleurs",n:{fr:"Fleurs",en:"Flowers"},s:{fr:"fleur",en:"flower"},ic:"🌷"},
+  {id:"pieuvres",n:{fr:"Pieuvres",en:"Octopuses"},s:{fr:"pieuvre",en:"octopus"},ic:"🐙"},
+  {id:"bouees",n:{fr:"Bouées",en:"Life buoys"},s:{fr:"bouée",en:"life buoy"},ic:"🛟"},
+  {id:"billets",n:{fr:"Billets",en:"Banknotes"},s:{fr:"billet",en:"banknote"},ic:"💵"},
+  {id:"cadeaux",n:{fr:"Cadeaux",en:"Gifts"},s:{fr:"cadeau",en:"gift"},ic:"🎁"},
+  {id:"etoiles",n:{fr:"Étoiles",en:"Stars"},s:{fr:"étoile",en:"star"},ic:"⭐️"},
+  {id:"encouragements_pi",n:{fr:"Encouragements de PI",en:"Encouragements from the PI"},s:{fr:"encouragement de PI",en:"encouragement from the PI"},ic:"👏",keepCase:true}
 ];
 const $=id=>document.getElementById(id);
 let item=null,S=null,busy=false,tick=null;
@@ -256,7 +263,9 @@ ITEMS.forEach(it=>{
 $("b-choice").onclick=()=>{
   if(!item||!cleanPseudo())return;
   LS.set("reserv_pseudo",cleanPseudo());
-  document.querySelectorAll(".itemname").forEach(e=>e.textContent=item.n[LANG].toLowerCase());
+  // français : « de fleurs », mais « d’étoiles », « d’encouragements »
+  const w=plural(item),phrase=LANG==="fr"?(/^[aeiouyéèêàâîôû]/i.test(w)?"d’"+w:"de "+w):w;
+  document.querySelectorAll(".itemname").forEach(e=>e.textContent=phrase);
   $("dur-txt").textContent=t("moves")(+$("o-dur").value||CONFIG.NB_DEPLACEMENTS);
   show("s-instr");
 };
